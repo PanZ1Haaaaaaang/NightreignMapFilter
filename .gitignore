@@ -32,3 +32,6 @@ __pycache__/
 # --- Node ---
 node_modules/
 npm-debug.log*
+
+# --- 本地工具（不发布到 gh-pages） ---
+/tools/
