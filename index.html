@@ -1,551 +1,183 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="zh-CN">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>黑夜君临地图筛选</title>
-    <link rel="stylesheet" href="styles.css">
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <title>黑夜君临地图种子筛选器</title>
+    <meta name="description" content="按夜王、特殊地形和兴趣点筛选《艾尔登法环：黑夜君临》地图种子，查看中文地图。">
+    <meta name="theme-color" content="#0e1624">
+    <link rel="icon" href="assets/icons/site.png">
     <link rel="manifest" href="manifest.json">
-    <meta name="theme-color" content="#1a1a2e">
-    <meta name="description" content="基于兴趣点位置识别《艾尔登法环:黑夜君临》地图种子的交互式工具">
-    <meta name="keywords" content="艾尔登法环, 黑夜君临, 地图, 种子, 识别, 兴趣点, 工具">
-    <link rel="icon" href="favicon.ico">
-    <!-- Vercount PV/UV 统计脚本 -->
-    <script defer src="https://events.vercount.one/js"></script>
+    <link rel="stylesheet" href="styles.css">
+    <script defer src="assets/data/slots.js"></script>
+    <script defer src="assets/data/seed-index.js"></script>
+    <script defer src="data.js"></script>
+    <script defer src="script.js"></script>
 </head>
 <body>
-    <div class="container">
-        <header class="header">
-            <div class="button-row">
-                <button id="help-btn" class="help-btn tooltip" aria-label="使用教程" data-tooltip="点击查看使用教程">
-                    <img src="favicon.ico" alt="使用教程" class="help-icon">
-                </button>
-            </div>
-            <!-- ======================= -->
-            <div class="top-actions">
-                <button id="action-quickref" class="action-btn" title="点击跳转【黑夜君临速查手册】">
-                    <img src="assets/icons/window-stack.svg" alt="速查手册">
-                </button>
-                <button id="action-stats" class="action-btn" title="查看访问量">
-                    <img src="assets/icons/fire.svg" alt="访问量">
-                </button>
-                <button id="action-english-web" class="action-btn" title="查看英文版原网站">
-                    <img src="assets/icons/box-arrow-in-up-right.svg" alt="查看英文版原网站">
-                </button>
-                <button id="action-map-source" class="action-btn" title="地图数据来源">
-                    <img src="assets/icons/pin-map-fill.svg" alt="地图数据来源">
-                </button>
-                <button id="action-repo" class="action-btn" title="查看项目">
-                    <img src="assets/icons/github.svg" alt="查看项目">
-                </button>
-                <!-- <button id="action-tbd" class="action-btn" title="待定">
-                    <i class="fas fa-ellipsis"></i>
-                </button> -->
-                <div id="stats-popover" class="actions-popover" style="display: none;">
-                    <div class="popover-title">
-                        🔥 访问量统计
-                    </div>
-                    <div class="popover-body">
-                        本站总访客数: <span id="vercount_value_site_uv">Loading</span> 人<br>
-                        本站总访问量: <span id="vercount_value_site_pv">Loading</span> 次<br>
-                        地图筛选页访问量: <span id="vercount_value_page_pv">Loading</span> 次<br>
-                        <div class="popover-meta" style="border-top: 1px solid #4fc3f7; padding-top: 8px;">统计服务：Vercount</div>
-                    </div>
-                </div>
-                <div id="repo-popover" class="actions-popover" style="display: none;">
-                    <div class="popover-inner">
-                        <div class="popover-title">
-                            🌟本项目GitHub仓库
-                        </div>
-                        <div class="popover-body">
-                            <i class="fab fa-github"></i>
-                             NightreignMapFilter
-                            <a
-                            href="https://github.com/PanZ1Haaaaaaang/NightreignMapFilter"
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            class="footer-link"
-                        >
-                            点击跳转
-                        </a>
-                        </div>
-                        <div class="popover-meta" style="border-top: 1px solid #4fc3f7; padding-top: 8px;">🙏 本站基于原项目修改，欢迎 Star 原项目 ⭐️</div>
-                    </div>
-                </div>
-                <div id="english-popover" class="actions-popover" style="display: none;">
-                    <div class="popover-inner">
-                        <div class="popover-title">
-                            🔗 英文版原网站
-                        </div>
-                        <div class="popover-body">
-                            <a href="https://thanosapollo.github.io/nightreign-mapseed-recogniser/" target="_blank" rel="noopener noreferrer" class="footer-link">点击查看英文版原网站</a>
-                        </div>
-                        <div class="popover-meta" style="border-top: 1px solid #4fc3f7; padding-top: 8px;"> <i class="fab fa-github"></i> @thanosapollo</div>
-                    </div>
-                </div>
-                <div id="map-source-popover" class="actions-popover" style="display: none;">
-                    <div class="popover-inner">
-                        <div class="popover-title">
-                            📒 地图数据来源
-                        </div>
-                        <div class="popover-body">
-                            <a href="https://www.bilibili.com/video/BV1xGe1zrEED/?spm_id_from=333.337.search-card.all.click&vd_source=37640654dbdd4ab80b471a16ac6da3c0" target="_blank" rel="noopener noreferrer" class="footer-link">黑夜君临-地图筛选器</a>
-                        </div>
-                        <div class="popover-meta" style="border-top: 1px solid #4fc3f7; padding-top: 8px; display: flex; align-items: center; justify-content: center;">
-                            <img src="assets/icons/bilibili.svg" style="width: 16px; height: 16px;filter: brightness(0) invert(1);"> @Fuwish
-                        </div>
-                    </div>
-                </div>
-                <!-- <div id="tbd-popover" class="actions-popover" style="display: none;">
-                    <div class="popover-inner">
-                        <div class="popover-title">🧪 功能预览</div>
-                        <div class="popover-body">此功能正在开发中，敬请期待</div>
-                        <div class="popover-body">
-                            <a href="https://github.com/PanZ1Haaaaaaang/NightreignMapFilter/issues" target="_blank" rel="noopener noreferrer" class="footer-link">提交 issue / 想法</a>
-                        </div>
-                        <div class="popover-meta" style="border-top: 1px solid #4fc3f7; padding-top: 8px;">NightreignMapFilter</div>
-                    </div>
-                </div> -->
-            </div>
-
-            <!-- ======================= -->
-            <h1 class="title">
-                <i class="fas fa-map-marked-alt"></i>
-                黑夜君临地图种子筛选器
-            </h1>
-            <div class="subtitle">
-                <p class="version">Website version 1.0.3 | Nightreign version 1.03.5</p>
-                <span id="cv-status" style="font-size: 12px;"></span>
-            </div>
-        </header>
-
-        <main class="main-content">
-
-            <div id="loading-section" class="section" style="display: flex;">
-                <div class="loading-indicator">
-                    <div class="loader" aria-label="Loading"></div>
-                    <p>初始化地图数据，请稍候...</p>
-                </div>
-            </div>
-
-            <div id="selection-section" class="section" style="display: block;">
-                <div class="selection-grid">
-                    <div class="selection-card">
-                        <h3><i class="fas fa-dragon"></i> 选择夜王</h3>
-                        <p class="current-selection">当前选择: <span id="chosen-nightlord">未选择</span></p>
-                        <div class="button-grid">
-                            <button class="nightlord-btn" data-nightlord="Gladius">"黑夜野兽"格拉狄乌斯</button>
-                            <button class="nightlord-btn" data-nightlord="Adel">"黑夜之爵"艾德雷</button>
-                            <button class="nightlord-btn" data-nightlord="Gnoster">"黑夜之智"格诺斯塔</button>
-                            <button class="nightlord-btn" data-nightlord="Maris">"深海黑夜"玛丽斯</button>
-                            <button class="nightlord-btn" data-nightlord="Libra">"黑夜之魔"利普拉</button>
-                            <button class="nightlord-btn" data-nightlord="Fulghor">"黑夜光骑士"弗格尔</button>
-                            <button class="nightlord-btn" data-nightlord="Caligo">"黑夜雾霾"卡莉果</button>
-                            <button class="nightlord-btn" data-nightlord="Heolstor">"黑夜王"布德奇冥</button>
-                            <button class="nightlord-btn" data-nightlord="Harmonia">"继承英雄武器的众女孩"哈尔莫妮亚</button>
-                            <button class="nightlord-btn" data-nightlord="Straghess">"废弃物之王"史柴格斯</button>
-                        </div>
-                    </div>
-
-                    <div class="selection-card">
-                        <h3><i class="fas fa-map"></i> 选择特殊地形</h3>
-                        <p class="current-selection">当前选择: <span id="chosen-map">未选择</span></p>
-                        <div class="button-grid">
-                            <button class="map-btn" data-map="Default">默认</button>
-                            <button class="map-btn" data-map="Mountaintop">山顶</button>
-                            <button class="map-btn" data-map="Crater">火山口</button>
-                            <button class="map-btn" data-map="Rotted Woods">腐败森林</button>
-                            <button class="map-btn" data-map="Noklateo">隐城</button>
-                            <button class="map-btn" data-map="Hollow">大空洞</button>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <div class="section">
-            <!-- ======================= -->
-            
-            <div class="map-header">
-                <h3 class="instructions-card-title"><i class="fas fa-layer-group"></i>地图展示</h3>
-                <div class="header-actions">
-                    <button id="reset-map-btn" class="reset-btn">
-                        <i class="fas fa-undo"></i>
-                        重置地图
-                    </button>
-                    <button id="toggle-poi-filter-btn" class="toggle-poi-btn" title="切换POI筛选">
-                        兴趣点筛选模式【已关闭】
-                    </button>
-                    <button id="clear-poi-btn" class="reset-btn" title="移除所有兴趣点">
-                        <i class="fas fa-eraser"></i>
-                        移除所有兴趣点
-                    </button>
-                </div>
-            </div>
-
-            <div class="instructions-card">
-                <div id="interaction-section"  style="display: none;">
-
-                </div>
-            </div>
-
-            <!-- ======================= -->
-            <div id="results-section"  style="display: block;">
-                <div class="results-grid">
-                    <div class="left-panel">
-                        <div class="instruction-grid">
-                            <div class="instruction-item">
-                                <i class="fas fa-mouse-pointer"></i>
-                                <span>使用方法：左键标点，右键删除</span>
-                            </div>
-                        </div>
-                        <div class="seed-counter">
-                            <h3>可能的地图种子</h3>
-                            <div class="seed-count" id="seed-count">0</div>
-                        </div>
-                        
-
-                        <div id="possible-seeds-section" class="possible-seeds-section">
-                            <div class="possible-seeds-card">
-                                <h4><i class="fas fa-list"></i> 查看不同地图种子</h4>
-                                <p class="description">支持方向键快捷切换</p>
-                                <div id="possible-seeds-grid" class="possible-seeds-grid">
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="map-container">
-                        <canvas id="map-canvas" width="900" height="900"></canvas>
-                        <div id="seed-image-container" style="display: none;"></div>
-                        <div id="selection-overlay" class="selection-overlay">
-                            <div class="overlay-message">
-                                <i class="fas fa-map-marked-alt"></i>
-                                <p>请先在上方选择地图以开始</p>
-                                <small>开启兴趣点筛选后可标注并缩小范围</small>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-            </div>
-            <!-- ======================= -->
-            <div class="section">
-                <div class="map-header">
-                    <h3 class="instructions-card-title"><i class="fas fa-skull"></i> 夜晚Boss/特殊事件 - 夜王对应关系</h3>
-                </div>
-                
-                <div class="boss-table-container">
-                    <div class="boss-table-section">
-                        <h4>第一天Boss</h4>
-                        <table class="boss-table">
-                            <thead>
-                                <tr>
-                                    <th>Boss名称</th>
-                                    <th>可能出现的夜王</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <tr><td>亚人女王+剑圣</td><td><span class="nightlord-tag nightlord-sg">三狗</span> <span class="nightlord-tag nightlord-bdqm">布德奇冥</span></td></tr>
-                                <tr><td>灵珠猎人</td><td><span class="nightlord-tag nightlord-sg">三狗</span> <span class="nightlord-tag nightlord-bdqm">布德奇冥</span></td></tr>
-                                <tr><td>双黑夜骑兵</td><td><span class="nightlord-tag nightlord-dz">大嘴</span> <span class="nightlord-tag nightlord-rm">人马</span> <span class="nightlord-tag nightlord-bdqm">布德奇冥</span></td></tr>
-                                <tr><td>贪食魔龙</td><td><span class="nightlord-tag nightlord-dz">大嘴</span> <span class="nightlord-tag nightlord-sm">水母</span> <span class="nightlord-tag nightlord-rm">人马</span> <span class="nightlord-tag nightlord-bdqm">布德奇冥</span></td></tr>
-                                <tr><td>公爵蜘蛛</td><td><span class="nightlord-tag nightlord-dz">大嘴</span> <span class="nightlord-tag nightlord-sy">山羊</span> <span class="nightlord-tag nightlord-bl">冰龙</span> <span class="nightlord-tag nightlord-bdqm">布德奇冥</span></td></tr>
-                                <tr><td>蚯蚓险</td><td><span class="nightlord-tag nightlord-dz">大嘴</span> <span class="nightlord-tag nightlord-sm">水母</span> <span class="nightlord-tag nightlord-rm">人马</span> <span class="nightlord-tag nightlord-bdqm">布德奇冥</span></td></tr>
-                                <tr><td>石像鬼</td><td><span class="nightlord-tag nightlord-dz">大嘴</span> <span class="nightlord-tag nightlord-sm">水母</span> <span class="nightlord-tag nightlord-bdqm">布德奇冥</span></td></tr>
-                                <tr><td>唤声船</td><td><span class="nightlord-tag nightlord-c">虫</span> <span class="nightlord-tag nightlord-sy">山羊</span> <span class="nightlord-tag nightlord-bl">冰龙</span> <span class="nightlord-tag nightlord-bdqm">布德奇冥</span></td></tr>
-                                <tr><td>熔铁恶魔</td><td><span class="nightlord-tag nightlord-c">虫</span> <span class="nightlord-tag nightlord-sm">水母</span> <span class="nightlord-tag nightlord-bl">冰龙</span> <span class="nightlord-tag nightlord-bdqm">布德奇冥</span></td></tr>
-                                <tr><td>偏地老将</td><td><span class="nightlord-tag nightlord-c">虫</span> <span class="nightlord-tag nightlord-sy">山羊</span> <span class="nightlord-tag nightlord-bdqm">布德奇冥</span></td></tr>
-                                <tr><td>腐烂树灵</td><td><span class="nightlord-tag nightlord-c">虫</span> <span class="nightlord-tag nightlord-bl">冰龙</span> <span class="nightlord-tag nightlord-bdqm">布德奇冥</span></td></tr>
-                                <tr><td>百足恶魔</td><td><span class="nightlord-tag nightlord-c">虫</span> <span class="nightlord-tag nightlord-sy">山羊</span> <span class="nightlord-tag nightlord-rm">人马</span> <span class="nightlord-tag nightlord-bdqm">布德奇冥</span></td></tr>
-                                <tr><td>接肢君王</td><td><span class="nightlord-tag nightlord-sm">水母</span> <span class="nightlord-tag nightlord-bl">冰龙</span> <span class="nightlord-tag nightlord-bdqm">布德奇冥</span></td></tr>
-                                <tr><td>王室幽魂</td><td><span class="nightlord-tag nightlord-sy">山羊</span> <span class="nightlord-tag nightlord-rm">人马</span> <span class="nightlord-tag nightlord-bdqm">布德奇冥</span></td></tr>
-                                <tr><td>洞底恶魔+负伤恶魔</td><td><span class="nightlord-tag nightlord-qxn">七仙女</span></tr>
-                                <tr><td>咒剑士+神兽战士</td><td><span class="nightlord-tag nightlord-qxn">七仙女</span></tr>
-                                <tr><td>大红熊</td><td><span class="nightlord-tag nightlord-ljw">垃圾王</span></tr>
-                                <tr><td>死骑士们</td><td><span class="nightlord-tag nightlord-ljw">垃圾王</span></tr>
-                            </tbody>
-                        </table>
-                    </div>
-
-                    <div class="boss-table-section">
-                        <h4>第二天Boss</h4>
-                        <table class="boss-table">
-                            <thead>
-                                <tr>
-                                    <th>Boss名称</th>
-                                    <th>可能出现的夜王</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <tr><td>大树守卫</td><td><span class="nightlord-tag nightlord-sg">三狗</span> <span class="nightlord-tag nightlord-sm">水母</span> <span class="nightlord-tag nightlord-bdqm">布德奇冥</span></td></tr>
-                                <tr><td>熔炉+河马</td><td><span class="nightlord-tag nightlord-dz">大嘴</span> <span class="nightlord-tag nightlord-sy">山羊</span> <span class="nightlord-tag nightlord-bdqm">布德奇冥</span></td></tr>
-                                <tr><td>偏地老将</td><td><span class="nightlord-tag nightlord-dz">大嘴</span> <span class="nightlord-tag nightlord-rm">人马</span> <span class="nightlord-tag nightlord-bdqm">布德奇冥</span></td></tr>
-                                <tr><td>龙人士兵</td><td><span class="nightlord-tag nightlord-c">虫</span> <span class="nightlord-tag nightlord-rm">人马</span> <span class="nightlord-tag nightlord-bdqm">布德奇冥</span></td></tr>
-                                <tr><td>龙装大树守卫</td><td><span class="nightlord-tag nightlord-c">虫</span> <span class="nightlord-tag nightlord-bl">冰龙</span> <span class="nightlord-tag nightlord-bdqm">布德奇冥</span></td></tr>
-                                <tr><td>双神皮</td><td><span class="nightlord-tag nightlord-sm">水母</span> <span class="nightlord-tag nightlord-sy">山羊</span> <span class="nightlord-tag nightlord-bl">冰龙</span> <span class="nightlord-tag nightlord-bdqm">布德奇冥</span></td></tr>
-                                <tr><td>恶兆妖鬼</td><td><span class="nightlord-tag nightlord-sg">三狗</span> <span class="nightlord-tag nightlord-bdqm">布德奇冥</span></td></tr>
-                                <tr><td>古龙</td><td><span class="nightlord-tag nightlord-dz">大嘴</span> <span class="nightlord-tag nightlord-bdqm">布德奇冥</span></td></tr>
-                                <tr><td>大土龙</td><td><span class="nightlord-tag nightlord-c">虫</span> <span class="nightlord-tag nightlord-bdqm">布德奇冥</span></td></tr>
-                                <tr><td>坠星成兽</td><td><span class="nightlord-tag nightlord-sm">水母</span> <span class="nightlord-tag nightlord-bdqm">布德奇冥</span></td></tr>
-                                <tr><td>死亡仪式鸟</td><td><span class="nightlord-tag nightlord-sy">山羊</span> <span class="nightlord-tag nightlord-bdqm">布德奇冥</span></td></tr>
-                                <tr><td>无名王者</td><td><span class="nightlord-tag nightlord-rm">人马</span> <span class="nightlord-tag nightlord-bdqm">布德奇冥</span></td></tr>
-                                <tr><td>冷冽谷的舞娘</td><td><span class="nightlord-tag nightlord-bl">冰龙</span> <span class="nightlord-tag nightlord-bdqm">布德奇冥</span></td></tr>
-                                <tr><td>恶魔王子</td><td><span class="nightlord-tag nightlord-qxn">七仙女</span></tr>
-                                <tr><td>鲜血君王蒙格</td><td><span class="nightlord-tag nightlord-qxn">七仙女</span></tr>
-                                <tr><td>神兽舞狮</td><td><span class="nightlord-tag nightlord-ljw">垃圾王</span></tr>
-                                <tr><td>亚尔特留斯</td><td><span class="nightlord-tag nightlord-ljw">垃圾王</span></tr>
-                            </tbody>
-                        </table>
-                    </div>
-
-                    <div class="boss-table-section">
-                        <h4>特殊事件（普通地图）</h4>
-                        <table class="boss-table">
-                            <thead>
-                                <tr>
-                                    <th>事件名称</th>
-                                    <th>可能出现的夜王</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <tr><td>恶兆妖鬼事件</td><td><span class="nightlord-tag nightlord-dz">大嘴</span> <span class="nightlord-tag nightlord-c">虫</span> <span class="nightlord-tag nightlord-bdqm">布德奇冥</span> <span class="nightlord-tag nightlord-ljw">垃圾王</span></td></tr>
-                                <tr><td>征兆事件</td><td><span class="nightlord-tag nightlord-c">虫</span> <span class="nightlord-tag nightlord-bl">冰龙</span> <span class="nightlord-tag nightlord-bdqm">布德奇冥</span> <span class="nightlord-tag nightlord-ljw">垃圾王</span></td></tr>
-                                <tr><td>慧心虫事件</td><td><span class="nightlord-tag nightlord-sm">水母</span> <span class="nightlord-tag nightlord-sy">山羊</span> <span class="nightlord-tag nightlord-bdqm">布德奇冥</span> <span class="nightlord-tag nightlord-ljw">垃圾王</span></td></tr>
-                                <tr><td>山羊诅咒事件</td><td><span class="nightlord-tag nightlord-rm">人马</span> <span class="nightlord-tag nightlord-bl">冰龙</span> <span class="nightlord-tag nightlord-bdqm">布德奇冥</span> <span class="nightlord-tag nightlord-ljw">垃圾王</span></td></tr>
-                                <tr><td>癫火塔</td><td><span class="nightlord-tag nightlord-c">虫</span> <span class="nightlord-tag nightlord-sy">山羊</span> <span class="nightlord-tag nightlord-qxn">七仙女</span></td></tr>
-                                <tr><td>新型黑夜威胁</td><td><span class="nightlord-tag nightlord-dz">大嘴</span> <span class="nightlord-tag nightlord-rm">人马</span> <span class="nightlord-tag nightlord-qxn">七仙女</span></td></tr>
-                                <tr><td>黑夜势力</td><td><span class="nightlord-tag nightlord-sg">三狗</span> <span class="nightlord-tag nightlord-sm">水母</span> <span class="nightlord-tag nightlord-rm">人马</span> <span class="nightlord-tag nightlord-qxn">七仙女</span></td></tr>
-                                <tr><td>陨石</td><td><span class="nightlord-tag nightlord-sg">三狗</span> <span class="nightlord-tag nightlord-dz">大嘴</span> <span class="nightlord-tag nightlord-bl">冰龙</span> <span class="nightlord-tag nightlord-qxn">七仙女</span></td></tr>
-                                <tr><td>复制祭坛</td><td><span class="nightlord-tag nightlord-sm">水母</span> <span class="nightlord-tag nightlord-bl">冰龙</span> <span class="nightlord-tag nightlord-qxn">七仙女</span></td></tr>
-                                <tr><td>困难魔法师塔</td><td><span class="nightlord-tag nightlord-c">虫</span> <span class="nightlord-tag nightlord-sy">山羊</span> <span class="nightlord-tag nightlord-qxn">七仙女</span></td></tr>
-                                <tr><td>三狼事件</td><td><span class="nightlord-tag nightlord-dz">大嘴</span> <span class="nightlord-tag nightlord-c">虫</span> <span class="nightlord-tag nightlord-sy">山羊</span> <span class="nightlord-tag nightlord-rm">人马</span> <span class="nightlord-tag nightlord-bl">冰龙</span> <span class="nightlord-tag nightlord-bdqm">布德奇冥</span> <span class="nightlord-tag nightlord-qxn">七仙女</span> <span class="nightlord-tag nightlord-ljw">垃圾王</span></td></tr>
-                                <tr><td>冰龙事件</td><td><span class="nightlord-tag nightlord-sg">三狗</span> <span class="nightlord-tag nightlord-dz">大嘴</span> <span class="nightlord-tag nightlord-c">虫</span> <span class="nightlord-tag nightlord-sm">水母</span> <span class="nightlord-tag nightlord-bdqm">布德奇冥</span> <span class="nightlord-tag nightlord-qxn">七仙女</span> <span class="nightlord-tag nightlord-ljw">垃圾王</span></td></tr>
-                                <tr><td>安定者事件</td><td><span class="nightlord-tag nightlord-sg">三狗</span> <span class="nightlord-tag nightlord-sm">水母</span> <span class="nightlord-tag nightlord-sy">山羊</span> <span class="nightlord-tag nightlord-rm">人马</span> <span class="nightlord-tag nightlord-bl">冰龙</span> <span class="nightlord-tag nightlord-bdqm">布德奇冥</span> <span class="nightlord-tag nightlord-ljw">垃圾王</span></td></tr>
-                            </tbody>
-                        </table>
-                    </div>
-
-                    <div class="boss-table-section">
-                        <h4>特殊事件（大空洞）</h4>
-                        <table class="boss-table">
-                            <thead>
-                                <tr>
-                                    <th>事件名称</th>
-                                    <th>可能出现的夜王</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <tr><td>征兆事件</td><td><span class="nightlord-tag nightlord-c">虫</span> <span class="nightlord-tag nightlord-bl">冰龙</span> <span class="nightlord-tag nightlord-ljw">垃圾王</span></td></tr>
-                                <tr><td>慧心虫事件</td><td><span class="nightlord-tag nightlord-sm">水母</span> <span class="nightlord-tag nightlord-sy">山羊</span> <span class="nightlord-tag nightlord-ljw">垃圾王</span></td></tr>
-                                <tr><td>山羊诅咒事件</td><td><span class="nightlord-tag nightlord-rm">人马</span> <span class="nightlord-tag nightlord-bl">冰龙</span> <span class="nightlord-tag nightlord-ljw">垃圾王</span></td></tr>
-                                <tr><td>癫火塔</td><td><span class="nightlord-tag nightlord-sg">三狗</span> <span class="nightlord-tag nightlord-c">虫</span> <span class="nightlord-tag nightlord-sy">山羊</span> <span class="nightlord-tag nightlord-qxn">七仙女</span> <span class="nightlord-tag nightlord-ljw">垃圾王</span></td></tr>
-                                <tr><td>新型黑夜威胁</td><td><span class="nightlord-tag nightlord-sg">三狗</span> <span class="nightlord-tag nightlord-dz">大嘴</span> <span class="nightlord-tag nightlord-sm">水母</span> <span class="nightlord-tag nightlord-rm">人马</span> <span class="nightlord-tag nightlord-bl">冰龙</span> <span class="nightlord-tag nightlord-bdqm">布德奇冥</span> <span class="nightlord-tag nightlord-qxn">七仙女</span> <span class="nightlord-tag nightlord-ljw">垃圾王</span></td></tr>
-                                <tr><td>三狼事件</td><td><span class="nightlord-tag nightlord-dz">大嘴</span> <span class="nightlord-tag nightlord-c">虫</span> <span class="nightlord-tag nightlord-rm">人马</span> <span class="nightlord-tag nightlord-bdqm">布德奇冥</span> <span class="nightlord-tag nightlord-qxn">七仙女</span> <span class="nightlord-tag nightlord-ljw">垃圾王</span></td></tr>
-                                <tr><td>冰龙事件</td><td><span class="nightlord-tag nightlord-sg">三狗</span> <span class="nightlord-tag nightlord-dz">大嘴</span> <span class="nightlord-tag nightlord-sm">水母</span> <span class="nightlord-tag nightlord-bdqm">布德奇冥</span> <span class="nightlord-tag nightlord-qxn">七仙女</span> <span class="nightlord-tag nightlord-ljw">垃圾王</span></td></tr>
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-            </div>
-        </main>
-    </div>
-
-    <!-- Help Modal -->
-    <div id="help-modal" class="modal" style="display: none;">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h3><i class="fas fa-question-circle"></i> 地图筛选器使用教程</h3>
-                <button class="close-btn" id="close-help">&times;</button>
-            </div>
-            <div class="modal-body">
-                <div class="help-section">
-                    <h4><i class="fas fa-gamepad"></i> 使用说明</h4>
-                    <p>本工具用于快速浏览与筛选《黑夜君临》地图种子：支持直接浏览全部种子，或按夜王/地图/兴趣点逐步缩小范围。</p>
-
-                    <h4><i class="fas fa-list-ol"></i> 快速上手</h4>
-                    <ol>
-                        <li>直接浏览：左侧“查看不同地图种子”列表默认展示全部种子，点击任意编号即可查看大图（方向键可切换）。</li>
-                        <li>条件筛选（可选）：可选择<strong>夜王</strong>与/或<strong>地图</strong>以缩小范围：
-                            <ul>
-                                <li>仅选夜王：显示该夜王的全部种子</li>
-                                <li>仅选地图：显示该地图的全部种子</li>
-                            </ul>
-                        </li>
-                        <li>兴趣点筛选（可选）：先选择地图，开启“兴趣点筛选模式”，在画布上点击橙色点标注实际看到的内容，系统会自动过滤结果。</li>
-                    </ol>
-
-                    <h4><i class="fas fa-lightbulb"></i> 操作提示</h4>
-                    <ul>
-                        <li>标注：左键点击橙色点，在弹出的菜单里选择该点位实际看到的建筑（<strong>教堂 / 法师塔 / 村庄 / 大教堂 / 遗迹 / 湖沼 / 锻造村 / 主城 / 马车</strong>等等，菜单按该点位可能出现的类型给出，带图标）；右键删除标记；可使用“移除所有兴趣点”清空所有标记。</li>
-                        <li>每个点位只需要标注<b>能确定</b>的那些：没标注的点位不参与筛选。</li>
-                        <li>“该点位没有建筑”用于标注你确认该点位是空的（大空洞尤其常用）。</li>
-                        <li>为 0 条结果时，可重置地图或减少限制。</li>
-                        <li>点击种子图片可在新标签页中打开。</li>
-                        <li>开启兴趣点筛选前需先选择【特殊地形】。</li>
-                    </ul>
-                </div>
+    <header class="header shell">
+        <div class="brand">
+            <img src="assets/icons/site.png" width="38" height="38" alt="">
+            <div>
+                <h1>黑夜君临地图种子筛选器</h1>
+                <p class="version">游戏 1.03.5<span aria-hidden="true"> · </span>地图 0.3</p>
             </div>
         </div>
-    </div>
+        <nav class="top-actions" aria-label="帮助与相关网站">
+            <button id="help-btn" aria-haspopup="dialog" aria-controls="help-modal">使用教程</button>
+            <a id="action-quickref" title="黑夜君临速查手册" href="https://PanZ1Haaaaaaang.github.io/NightreignQuickRef/" target="_blank" rel="noopener noreferrer">
+                <img src="assets/icons/window-stack.svg" width="16" height="16" alt="">速查手册
+            </a>
+            <button id="action-map-source" title="地图数据来源" aria-controls="map-source-popover" aria-expanded="false">
+                <img src="assets/icons/pin-map-fill.svg" width="17" height="17" alt="地图数据来源">
+            </button>
+            <button id="action-stats" title="访问量" aria-controls="stats-popover" aria-expanded="false">
+                <img src="assets/icons/fire.svg" width="17" height="17" alt="访问量">
+            </button>
+            <button id="action-english-web" title="英文版原网站" aria-controls="english-popover" aria-expanded="false">
+                <img src="assets/icons/box-arrow-in-up-right.svg" width="17" height="17" alt="英文版原网站">
+            </button>
+            <button id="action-repo" title="项目仓库" aria-controls="repo-popover" aria-expanded="false">
+                <img src="assets/icons/github.svg" width="18" height="18" alt="项目仓库">
+            </button>
+            <div id="map-source-popover" class="popover" hidden>
+                <strong>地图数据来源</strong>
+                <a href="https://www.bilibili.com/video/BV1xGe1zrEED/" target="_blank" rel="noopener noreferrer">黑夜君临 · 地图筛选器</a>
+                <small>哔哩哔哩 @Fuwish</small>
+            </div>
+            <div id="stats-popover" class="popover" hidden>
+                <strong>访问量统计</strong>
+                <div>总访客数 <span id="vercount_value_site_uv">—</span> 人</div>
+                <div>总访问量 <span id="vercount_value_site_pv">—</span> 次</div>
+                <div>本页访问量 <span id="vercount_value_page_pv">—</span> 次</div>
+                <small>统计服务 Vercount</small>
+            </div>
+            <div id="english-popover" class="popover" hidden>
+                <strong>英文版原网站</strong>
+                <a href="https://thanosapollo.github.io/nightreign-mapseed-recogniser/" target="_blank" rel="noopener noreferrer">Nightreign Map Seed Recogniser</a>
+                <small>@thanosapollo</small>
+            </div>
+            <div id="repo-popover" class="popover" hidden>
+                <strong>项目仓库</strong>
+                <a href="https://github.com/PanZ1Haaaaaaang/NightreignMapFilter" target="_blank" rel="noopener noreferrer">NightreignMapFilter</a>
+                <small>本站基于原项目修改，欢迎 Star 原项目。</small>
+            </div>
+        </nav>
+    </header>
 
-    <!-- Context Menu for Right Click（菜单项按点位候选动态生成，见 script.js） -->
-    <div id="poi-context-menu" class="context-menu" style="display: none;">
-    </div>
+    <main class="workspace shell" aria-busy="true">
+        <section class="filters panel" aria-label="筛选条件" inert>
+            <div class="section-heading">
+                <h2>筛选条件</h2>
+                <button id="reset-map-btn" class="text-btn">重置筛选</button>
+            </div>
+            <div class="filter-group">
+                <h3 id="nightlord-label">夜王 <span id="chosen-nightlord">全部</span></h3>
+                <div class="choices nightlords" role="group" aria-labelledby="nightlord-label">
+                    <button class="nightlord-btn" data-nightlord="Gladius" title="“黑夜野兽”格拉狄乌斯" aria-pressed="false">格拉狄乌斯</button>
+                    <button class="nightlord-btn" data-nightlord="Adel" title="“黑夜之爵”艾德雷" aria-pressed="false">艾德雷</button>
+                    <button class="nightlord-btn" data-nightlord="Gnoster" title="“黑夜之智”格诺斯塔" aria-pressed="false">格诺斯塔</button>
+                    <button class="nightlord-btn" data-nightlord="Maris" title="“深海黑夜”玛丽斯" aria-pressed="false">玛丽斯</button>
+                    <button class="nightlord-btn" data-nightlord="Libra" title="“黑夜之魔”利普拉" aria-pressed="false">利普拉</button>
+                    <button class="nightlord-btn" data-nightlord="Fulghor" title="“黑夜光骑士”弗格尔" aria-pressed="false">弗格尔</button>
+                    <button class="nightlord-btn" data-nightlord="Caligo" title="“黑夜雾霾”卡莉果" aria-pressed="false">卡莉果</button>
+                    <button class="nightlord-btn" data-nightlord="Heolstor" title="“黑夜王”布德奇冥" aria-pressed="false">布德奇冥</button>
+                    <button class="nightlord-btn" data-nightlord="Harmonia" title="“继承英雄武器的众女孩”哈尔莫妮亚" aria-pressed="false">哈尔莫妮亚</button>
+                    <button class="nightlord-btn" data-nightlord="Straghess" title="“废弃物之王”史柴格斯" aria-pressed="false">史柴格斯</button>
+                </div>
+            </div>
+            <div class="filter-group">
+                <h3 id="map-label">特殊地形 <span id="chosen-map">全部</span></h3>
+                <div class="choices maps" role="group" aria-labelledby="map-label">
+                    <button class="map-btn" data-map="Default" aria-pressed="false">默认</button>
+                    <button class="map-btn" data-map="Mountaintop" aria-pressed="false">山顶</button>
+                    <button class="map-btn" data-map="Crater" aria-pressed="false">火山口</button>
+                    <button class="map-btn" data-map="Rotted Woods" aria-pressed="false">腐败森林</button>
+                    <button class="map-btn" data-map="Noklateo" aria-pressed="false">隐城</button>
+                    <button class="map-btn" data-map="Hollow" aria-pressed="false">大空洞</button>
+                </div>
+            </div>
+        </section>
 
-    <footer class="footer">
-        <p class="footer-text">
-            <i class="fa-regular fa-heart" style="margin-right: 4px; color: #ff4d4f;"></i>
-            Modified & Localized by <a class="footer-link" href="https://github.com/xxiixi" target="_blank">Cecilia</a> ｜
-            Personal deployment by <a class="footer-link" href="https://github.com/PanZ1Haaaaaaang/NightreignMapFilter" target="_blank">PanZ1Haaaaaaang</a> ｜
-            <i class="fab fa-github" style="margin: 0 4px 0 8px;"></i>
-            Forked from <a class="footer-link" href="https://github.com/thanosapollo/nightreign-mapseed-recogniser" target="_blank">thanosapollo/nightreign-mapseed-recogniser</a>
-        </p>
-        <p class="footer-text">
-            © <span id="current-year">2025</span> NightreignMapFilter · All Rights Reserved · Last updated: <span id="last-updated">September 5, 2025</span>
-        </p>
+        <section class="results panel" aria-labelledby="results-heading">
+            <div class="section-heading">
+                <h2 id="results-heading">匹配种子 <span id="seed-count" aria-live="polite" aria-atomic="true">—</span></h2>
+                <span class="key-hint"><kbd>←</kbd> <kbd>→</kbd> 切换种子</span>
+            </div>
+            <div id="possible-seeds-grid" class="seed-grid" role="group" aria-label="按种子编号查看地图"></div>
+            <p id="no-results" hidden>没有匹配的种子，请减少筛选条件或清除标记。</p>
+        </section>
+
+        <section class="viewer panel" aria-labelledby="view-heading">
+            <div class="toolbar">
+                <h2 id="view-heading" aria-live="polite">地图预览</h2>
+                <div class="tools">
+                    <button id="clear-poi-btn" class="text-btn" hidden>清空标记</button>
+                    <button id="toggle-poi-filter-btn" aria-pressed="false" title="先选择特殊地形" disabled>兴趣点筛选</button>
+                </div>
+            </div>
+            <div class="map-stage">
+                <div id="selection-overlay" class="placeholder">
+                    <svg viewBox="0 0 120 120" aria-hidden="true">
+                        <circle cx="60" cy="60" r="44" stroke-dasharray="1 3.608" />
+                        <circle cx="60" cy="60" r="39" />
+                        <path d="M23 23 60 50 97 23 70 60 97 97 60 70 23 97 50 60Z" />
+                        <path class="compass" d="M60 4 68 52 116 60 68 68 60 116 52 68 4 60 52 52Z" />
+                        <path class="needle" d="M60 4V60L52 52ZM116 60H60L68 52ZM60 116V60L68 68ZM4 60H60L52 68Z" />
+                    </svg>
+                    <div>
+                        <h3>选择一张地图</h3>
+                        <p id="loading-section" role="status">
+                            <span>正在载入地图种子…</span> <a href="">重新加载</a>
+                            <noscript>请启用 JavaScript 以使用地图筛选功能。</noscript>
+                        </p>
+                        <p>选择夜王、地形或种子编号。</p>
+                    </div>
+                </div>
+                <a id="seed-image-container" target="_blank" rel="noopener noreferrer" title="在新标签页打开原图" hidden>
+                    <img id="seed-image" width="1280" height="1280" decoding="async" alt="">
+                </a>
+                <div id="map-canvas" role="group" aria-label="可标记的兴趣点" hidden>
+                    <img id="poi-image" width="1536" height="1536" decoding="async" alt="">
+                    <div id="poi-points"></div>
+                </div>
+                <div id="image-status" role="status" hidden>
+                    <span></span>
+                    <button id="retry-btn" hidden>重试</button>
+                </div>
+            </div>
+            <div class="view-bottom">
+                <div id="map-hint">选择特殊地形后可开启兴趣点筛选。</div>
+                <div id="seed-controls" hidden>
+                    <button id="previous-seed" aria-label="上一张" title="上一张">←</button>
+                    <button id="next-seed" aria-label="下一张" title="下一张">→</button>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <div id="poi-context-menu" role="group" aria-label="选择兴趣点" hidden></div>
+    <dialog id="help-modal" aria-labelledby="help-title">
+        <div class="section-heading">
+            <h2 id="help-title">地图筛选器使用教程</h2>
+            <button id="close-help" aria-label="关闭教程" autofocus>×</button>
+        </div>
+        <h3>浏览种子</h3>
+        <p>选择夜王、特殊地形，或直接点击种子编号。再次点击已选条件即可取消。用方向键切换种子，点击图片可在新标签页查看原图。</p>
+        <h3>按兴趣点筛选</h3>
+        <ol>
+            <li>选择特殊地形。宁姆韦德没有特殊地形时，选择「默认」。</li>
+            <li>开启「兴趣点筛选」，点击地图上的橙色点，在候选中选择实际看到的建筑。确认空地时选择「该点位没有建筑」。不确定的点位无需标记。</li>
+            <li>右键取消单个标记，触屏可点开已标记点位再选择取消。点击「清空标记」可保留夜王与地形，重新标记。</li>
+            <li>点击匹配的种子查看地图，用「返回标记」继续筛选。切换地形或关闭兴趣点筛选会清空标记。</li>
+        </ol>
+    </dialog>
+    <footer class="footer shell">
+        <p>Modified &amp; Localized by <a href="https://github.com/xxiixi" target="_blank" rel="noopener noreferrer">Cecilia</a>
+            · Personal deployment by <a href="https://github.com/PanZ1Haaaaaaang/NightreignMapFilter" target="_blank" rel="noopener noreferrer">PanZ1Haaaaaaang</a>
+            · Forked from <a href="https://github.com/thanosapollo/nightreign-mapseed-recogniser" target="_blank" rel="noopener noreferrer">thanosapollo/nightreign-mapseed-recogniser</a></p>
+        <p>© <span id="current-year">2026</span> NightreignMapFilter · All Rights Reserved · Website 1.0.3</p>
     </footer>
-
-    <script>
-        (function () {
-            try {
-                var yearEl = document.getElementById('current-year');
-                var lastUpdatedEl = document.getElementById('last-updated');
-                var statsBtn = document.getElementById('action-stats');
-                var helpBtn = document.getElementById('help-btn');
-                var statsPopover = document.getElementById('stats-popover');
-                var repoBtn = document.getElementById('action-repo');
-                var repoPopover = document.getElementById('repo-popover');
-                var englishBtn = document.getElementById('action-english-web');
-                var englishPopover = document.getElementById('english-popover');
-                var mapSourceBtn = document.getElementById('action-map-source');
-                var mapSourcePopover = document.getElementById('map-source-popover');
-                var quickRefBtn = document.getElementById('action-quickref');
-                var tbdPopover = document.getElementById('tbd-popover');
-                var now = new Date();
-                if (yearEl) {
-                    yearEl.textContent = String(now.getFullYear());
-                }
-                var parsed = new Date(document.lastModified);
-                if (!isNaN(parsed.getTime()) && lastUpdatedEl) {
-                    var formatted = parsed.toLocaleDateString('en-US', {
-                        year: 'numeric',
-                        month: 'long',
-                        day: 'numeric'
-                    });
-                    lastUpdatedEl.textContent = formatted;
-                }
-
-                // 简易交互：访问量弹层、帮助弹窗、待定占位
-                if (statsBtn && statsPopover) {
-                    statsBtn.addEventListener('click', function (e) {
-                        e.stopPropagation();
-                        var willShow = statsPopover.style.display === 'none';
-                        // 互斥：开启当前前先关闭对方
-                        if (repoPopover) repoPopover.style.display = 'none';
-                        if (englishPopover) englishPopover.style.display = 'none';
-                        if (mapSourcePopover) mapSourcePopover.style.display = 'none';
-                        if (tbdPopover) tbdPopover.style.display = 'none';
-                        statsPopover.style.display = willShow ? 'block' : 'none';
-                    });
-                    document.addEventListener('click', function () {
-                        statsPopover.style.display = 'none';
-                        if (repoPopover) repoPopover.style.display = 'none';
-                        if (englishPopover) englishPopover.style.display = 'none';
-                        if (mapSourcePopover) mapSourcePopover.style.display = 'none';
-                        if (tbdPopover) tbdPopover.style.display = 'none';
-                    });
-                    statsPopover.addEventListener('click', function (e) { e.stopPropagation(); });
-                }
-
-                if (helpBtn) {
-                    helpBtn.addEventListener('click', function () {
-                        var helpModal = document.getElementById('help-modal');
-                        if (helpModal) helpModal.style.display = 'flex';
-                    });
-                }
-
-                // 速查手册：新标签页打开
-                if (quickRefBtn) {
-                    quickRefBtn.addEventListener('click', function (e) {
-                        e.stopPropagation();
-                        window.open('https://PanZ1Haaaaaaang.github.io/NightreignQuickRef/', '_blank', 'noopener,noreferrer');
-                    });
-                }
-
-                // 查看源码：先弹出 Popover，再点击链接跳转
-                if (repoBtn && repoPopover) {
-                    repoBtn.addEventListener('click', function (e) {
-                        e.stopPropagation();
-                        var willShow = repoPopover.style.display === 'none';
-                        // 互斥：开启当前前先关闭对方
-                        if (statsPopover) statsPopover.style.display = 'none';
-                        if (englishPopover) englishPopover.style.display = 'none';
-                        if (mapSourcePopover) mapSourcePopover.style.display = 'none';
-                        if (tbdPopover) tbdPopover.style.display = 'none';
-                        repoPopover.style.display = willShow ? 'block' : 'none';
-                    });
-                    document.addEventListener('click', function () {
-                        repoPopover.style.display = 'none';
-                        if (statsPopover) statsPopover.style.display = 'none';
-                        if (englishPopover) englishPopover.style.display = 'none';
-                        if (mapSourcePopover) mapSourcePopover.style.display = 'none';
-                        if (tbdPopover) tbdPopover.style.display = 'none';
-                    });
-                    repoPopover.addEventListener('click', function (e) { e.stopPropagation(); });
-                }
-
-                // 英文站点：弹出 Popover，互斥显示
-                if (englishBtn && englishPopover) {
-                    englishBtn.addEventListener('click', function (e) {
-                        e.stopPropagation();
-                        var willShow = englishPopover.style.display === 'none';
-                        // 互斥：开启当前前先关闭对方
-                        if (statsPopover) statsPopover.style.display = 'none';
-                        if (repoPopover) repoPopover.style.display = 'none';
-                        if (mapSourcePopover) mapSourcePopover.style.display = 'none';
-                        if (tbdPopover) tbdPopover.style.display = 'none';
-                        englishPopover.style.display = willShow ? 'block' : 'none';
-                    });
-                    document.addEventListener('click', function () {
-                        englishPopover.style.display = 'none';
-                        if (statsPopover) statsPopover.style.display = 'none';
-                        if (repoPopover) repoPopover.style.display = 'none';
-                        if (mapSourcePopover) mapSourcePopover.style.display = 'none';
-                        if (tbdPopover) tbdPopover.style.display = 'none';
-                    });
-                    englishPopover.addEventListener('click', function (e) { e.stopPropagation(); });
-                }
-                if (mapSourceBtn && mapSourcePopover) {
-                    mapSourceBtn.addEventListener('click', function (e) {
-                        e.stopPropagation();
-                        var willShow = mapSourcePopover.style.display === 'none';
-                        // 互斥：开启当前前先关闭对方
-                        if (statsPopover) statsPopover.style.display = 'none';
-                        if (repoPopover) repoPopover.style.display = 'none';
-                        if (englishPopover) englishPopover.style.display = 'none';
-                        if (tbdPopover) tbdPopover.style.display = 'none';
-                        mapSourcePopover.style.display = willShow ? 'block' : 'none';
-                    });
-                    document.addEventListener('click', function () {
-                        mapSourcePopover.style.display = 'none';
-                        if (statsPopover) statsPopover.style.display = 'none';
-                        if (repoPopover) repoPopover.style.display = 'none';
-                        if (englishPopover) englishPopover.style.display = 'none';
-                        if (tbdPopover) tbdPopover.style.display = 'none';
-                    });
-                }
-                if (mapSourcePopover) {
-                    mapSourcePopover.addEventListener('click', function (e) { e.stopPropagation(); });
-                }
-            } catch (error) {
-                console.error('Error initializing popovers:', error);
-            }
-        })();
-    </script>
-    <script src="assets/data/slots.js"></script>
-    <script src="data.js"></script>
-    <script src="script.js"></script>
+    <script async fetchpriority="low" src="https://events.vercount.one/js"></script>
 </body>
 </html>
