@@ -74,21 +74,24 @@ node server.js
 
 ## 发布到 GitHub Pages
 
-本仓库在 `self-deploy` 维护源码，GitHub Pages 从 `gh-pages` 的根目录发布。[发布脚本](publish.sh)使用运行时所在分支的已提交内容，排除校对工具 `extraction.html`，创建 `.nojekyll` 后提交并推送 `origin/gh-pages`。源码分支需单独推送。
+本仓库在 `self-deploy` 维护源码，GitHub Pages 从 `gh-pages` 的根目录发布。在仓库根目录运行 `git status -sb`，确认位于 `self-deploy` 且已提交改动。首次使用时用 `git remote -v` 核对 `origin` 指向自己的仓库。
 
-在仓库根目录使用 Git Bash。首次发布时，若远端已有 `origin/gh-pages` 且本地尚无 `gh-pages`，先按下方命令创建本地跟踪分支。如果 `origin` 和 `upstream` 都有同名分支，直接运行脚本可能会因分支名歧义而创建没有发布历史的孤立分支。
-
-```bash
-git fetch origin && git branch --track gh-pages origin/gh-pages
-```
-
-每次发布前，运行 `git status -sb` 确认当前分支为 `self-deploy`，且没有待提交或未跟踪的文件。脚本会执行 `git add .`。用 `git remote -v` 确认 `origin` 指向自己的仓库后，再执行下方命令。
+用 **Git Bash** 执行以下命令即可同步源码并发布网站。
 
 ```bash
-git push origin self-deploy && bash -e ./publish.sh
+bash ./publish.sh
 ```
 
-`bash -e` 让脚本遇到推送失败时立即停止。脚本成功后会切回 `self-deploy`。若中途报错，先用 `git status -sb` 检查当前分支和未提交改动。发布结果可在 [GitHub Actions](https://github.com/PanZ1Haaaaaaang/NightreignMapFilter/actions) 查看。
+在 Windows PowerShell 中也可以直接调用 Git 自带的 Bash，避免默认的 `bash` 指向 WSL。
+
+```powershell
+& (Join-Path (git --exec-path) '../../../bin/bash.exe') ./publish.sh
+```
+
+- [发布脚本](publish.sh)使用 Node.js 22+ 核对种子、点位和预览图。需要先看变更统计时，使用 `bash ./publish.sh --dry-run`。预检会读取远端分支，不会推送。
+- 脚本从 `self-deploy` 的当前提交提取页面、`assets/` 和许可证，沿用 `origin/gh-pages` 的历史，保留已有的 `CNAME` 并写入 `.nojekyll`。无需创建或切换本地发布分支。
+- 源码和站点在一次推送中更新。脚本先确认提交可以快进，再用 `--force-with-lease` 指定远端的预期提交号，防止覆盖他人的新提交。站点文件未变时只同步源码。
+- 推送完成后，在 [GitHub Actions](https://github.com/PanZ1Haaaaaaang/NightreignMapFilter/actions) 查看部署结果，再打开[线上地图筛选器](https://PanZ1Haaaaaaang.github.io/NightreignMapFilter/)检查。
 
 ## License
 
