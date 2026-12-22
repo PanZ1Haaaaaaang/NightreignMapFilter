@@ -1,1174 +1,378 @@
-// Display name mappings (English key -> Chinese display)
-const NIGHTLORD_NAME_ZH = {
-    Gladius: '"黑夜野兽"格拉狄乌斯',
-    Adel: '"黑夜之爵"艾德雷',
-    Gnoster: '"黑夜之智"格诺斯塔',
-    Maris: '"深海黑夜"玛丽斯',
-    Libra: '"黑夜之魔"利普拉',
-    Fulghor: '"黑夜光骑士"弗格尔',
-    Caligo: '"黑夜雾霾"卡莉果',
-    Heolstor: '"黑夜王"布德奇冥',
-    Harmonia: '"继承英雄武器的众女孩"哈尔莫妮亚',
-    Straghess: '"废弃物之王"史柴格斯',
-    Unknown: '未知'
-};
+'use strict';
 
-// MAP_NAME_ZH 由 assets/data/slots.js 提供（随地图列表一起生成）
+const byId = id => document.getElementById(id);
 
-// 点位状态含义：
-//   'dot'   未标记（默认）
-//   'empty' 该点位没有候选列表里的建筑
-//   'other' 有建筑但不属于候选列表（兼容旧数据）
-//   其余为 TYPE_INFO 里的类型 key
-const POI_EMPTY = 'empty';
-const POI_OTHER = 'other';
+function setupHeader() {
+    byId('current-year').textContent = new Date().getFullYear();
+    const help = byId('help-modal');
+    byId('help-btn').addEventListener('click', () => help.showModal());
+    byId('close-help').addEventListener('click', () => help.close());
+    help.addEventListener('click', event => {
+        if (event.target !== help) return;
+        const rect = help.getBoundingClientRect();
+        if (event.clientX < rect.left || event.clientX > rect.right ||
+            event.clientY < rect.top || event.clientY > rect.bottom) help.close();
+    });
 
-
-class NightreignMapRecogniser {
-    constructor() {
-        this.chosenNightlord = null;
-        this.chosenMap = null;
-        this.currentPOIs = [];
-        this.poiStates = {};
-        this.images = {
-            maps: {},
-            church: new Image(),
-            mage: new Image(),
-            village: new Image(),
-            favicon: new Image()
-        };
-        this.showingSeedImage = false;
-        this.canvas = null;
-        this.ctx = null;
-        this.contextMenu = null;
-        this.currentRightClickedPOI = null;
-        
-        // Arrow key navigation for seeds
-        this.currentSeedIndex = -1;
-        this.availableSeeds = [];
-        this.poiFilterEnabled = false;
-        
-        
-        this.init();
+    let opened;
+    function closePopover() {
+        if (!opened) return;
+        byId(opened.getAttribute('aria-controls')).hidden = true;
+        opened.setAttribute('aria-expanded', 'false');
+        opened = null;
     }
-
-    init() {
-        this.setupImages();
-        this.setupEventListeners();
-        document.getElementById('cv-status').textContent = '已载入 ' + SEEDS.length + ' 个地图种子';
-        this.hideLoadingSection();
-        this.showSelectionSection();
-    }
-
-
-    setupImages() {
-        // Load icon images (data URIs don't need crossOrigin)
-        this.images.church.src = ICON_ASSETS.church;
-        this.images.mage.src = ICON_ASSETS.mage;
-        this.images.village.src = ICON_ASSETS.village;
-        this.images.favicon.src = 'assets/images/church.png';
-
-        // Add error handling for images
-        this.images.church.onerror = () => {
-            console.warn('Failed to load church icon');
-        };
-        this.images.mage.onerror = () => {
-            console.warn('Failed to load mage icon');
-        };
-        this.images.favicon.onerror = () => {
-            console.warn('Failed to load favicon icon');
-        };
-        this.images.village.onerror = () => {
-            console.warn('Failed to load village icon');
-        };
-
-        // Load map images with error handling
-        Object.entries(MAP_IMAGES).forEach(([mapName, url]) => {
-            const img = new Image();
-            // Don't need crossOrigin for local images
-            // img.crossOrigin = 'anonymous';
-            img.onload = () => {
-                console.log(`Map image loaded: ${mapName}`);
-            };
-            img.onerror = () => {
-                console.warn(`Failed to load map image: ${mapName}`, url);
-            };
-            
-            // Load real images
-            img.src = url;
-            
-            this.images.maps[mapName] = img;
-        });
-    }
-
-
-    setupEventListeners() {
-        // Nightlord selection
-        document.querySelectorAll('.nightlord-btn').forEach(btn => {
-            btn.addEventListener('click', () => {
-                const nightlord = btn.dataset.nightlord;
-                this.selectNightlord(nightlord);
-            });
-        });
-
-        // Map selection
-        document.querySelectorAll('.map-btn').forEach(btn => {
-            btn.addEventListener('click', () => {
-                const map = btn.dataset.map;
-                this.selectMap(map);
-            });
-        });
-
-        // Reset button
-        document.getElementById('reset-map-btn').addEventListener('click', () => {
-            this.resetMap();
-        });
-        // Clear all POIs button
-        const clearPoiBtn = document.getElementById('clear-poi-btn');
-        if (clearPoiBtn) {
-            clearPoiBtn.addEventListener('click', () => {
-                this.clearAllPOISelections();
-            });
+    document.addEventListener('click', event => {
+        if (event.target.closest('.popover')) return;
+        const button = event.target.closest('.top-actions button[aria-expanded]');
+        const shouldOpen = button && button !== opened;
+        closePopover();
+        if (!shouldOpen) return;
+        opened = button;
+        opened.setAttribute('aria-expanded', 'true');
+        byId(opened.getAttribute('aria-controls')).hidden = false;
+    });
+    document.addEventListener('keydown', event => {
+        if (event.key === 'Escape' && opened) {
+            opened.focus();
+            closePopover();
         }
-        // Toggle POI filter button
-        const toggleBtn = document.getElementById('toggle-poi-filter-btn');
-        if (toggleBtn) {
-            toggleBtn.addEventListener('click', () => {
-                this.poiFilterEnabled = !this.poiFilterEnabled;
-                toggleBtn.classList.toggle('active', this.poiFilterEnabled);
-                toggleBtn.textContent = this.poiFilterEnabled ? '兴趣点筛选模式【已开启】' : '兴趣点筛选模式【已关闭】';
-                // 开启筛选时仅需选择地图
-                if (this.poiFilterEnabled) {
-                    if (!this.chosenMap) {
-                        this.poiFilterEnabled = false;
-                        toggleBtn.classList.remove('active');
-                        toggleBtn.textContent = '兴趣点筛选模式【已关闭】';
-                        alert('请先选择【特殊地形】后再开启兴趣点筛选');
-                        return;
-                    }
+    });
+}
+
+// 一个视图只保留一个在途请求。快速切换时，过期的解码结果不能覆盖新图或触发原图回退。
+class MapImage {
+    status = byId('image-status');
+    retry = byId('retry-btn');
+    revision = 0;
+
+    cancel() {
+        this.revision++;
+        clearTimeout(this.timer);
+        if (this.pending) {
+            this.pending.removeAttribute('src');
+            this.pending = null;
+        }
+        this.status.hidden = true;
+        this.retry.onclick = null;
+    }
+
+    show(img, preview, original, delay = 0) {
+        this.cancel();
+        const revision = this.revision;
+        this.pending = img;
+        img.hidden = true;
+        this.status.hidden = false;
+        this.status.querySelector('span').textContent = '正在载入地图…';
+        this.retry.hidden = true;
+        const load = async () => {
+            for (const url of [preview, original]) {
+                img.src = url;
+                try {
+                    await img.decode();
+                } catch {
+                    if (revision !== this.revision) return;
+                    continue;
                 }
-                // 清除已标注POI
-                this.poiStates = this.initializePOIStates();
-                this.currentRightClickedPOI = null;
-                this.hideContextMenu();
-                // 关闭筛选时自动关闭POI标注（停留在非交互态并回到画布）
-                if (!this.poiFilterEnabled) {
-                    this.showingSeedImage = false;
-                    const canvas = document.getElementById('map-canvas');
-                    const seedImageContainer = document.getElementById('seed-image-container');
-                    if (canvas && seedImageContainer) {
-                        canvas.style.display = 'block';
-                        seedImageContainer.style.display = 'none';
-                    }
-                }
-                // 渲染画布与交互区域
-                if (this.chosenMap) {
-                    this.showingSeedImage = false;
-                    this.showInteractionSection();
-                    this.showResultsSection();
-                    this.renderMap();
-                    this.hideSelectionOverlay();
-                } else if (this.canvas && this.ctx) {
-                    this.drawDefaultMapWithImage();
-                }
-                this.updateSeedFiltering();
-            });
-        }
-        
-        // Help button and modal
-        document.getElementById('help-btn').addEventListener('click', () => {
-            this.showHelpModal();
-        });
-
-        document.getElementById('close-help').addEventListener('click', () => {
-            this.hideHelpModal();
-        });
-
-        // Close modal when clicking outside
-        document.getElementById('help-modal').addEventListener('click', (e) => {
-            if (e.target.id === 'help-modal') {
-                this.hideHelpModal();
-            }
-        });
-
-        // Close modal with Escape key and handle arrow keys for seed navigation
-        document.addEventListener('keydown', (e) => {
-            if (e.key === 'Escape') {
-                this.hideHelpModal();
-                this.hideContextMenu();
-            } else if (this.availableSeeds.length > 0) {
-                this.handleSeedNavigation(e);
-            }
-        });
-
-        // Context menu setup
-        this.setupContextMenu();
-
-        // Hide context menu when clicking elsewhere
-        document.addEventListener('click', (e) => {
-            if (!e.target.closest('#poi-context-menu')) {
-                this.hideContextMenu();
-            }
-        });
-    }
-
-    hideLoadingSection() {
-        const loadingSection = document.getElementById('loading-section');
-        if (loadingSection) {
-            loadingSection.style.display = 'none';
-            // loadingSection.setAttribute('hidden', '');
-            // loadingSection.setAttribute('aria-hidden', 'true');
-            // loadingSection.classList.add('is-hidden');
-        }
-    }
-
-    showSelectionSection() {
-        const selectionSection = document.getElementById('selection-section');
-        selectionSection.style.display = 'block';
-        
-        // Also show results section with initial seed count
-        const resultsSection = document.getElementById('results-section');
-        resultsSection.style.display = 'block';
-        this.updateSeedCount();
-        
-        // Show default map immediately so users can start clicking
-        this.showDefaultMap();
-
-        // When nothing is selected, display all seeds by default
-        const allSeeds = SEEDS;
-        if (Array.isArray(allSeeds) && allSeeds.length > 0) {
-            this.showPossibleSeeds(allSeeds);
-            this.updateSeedCountDisplay(allSeeds.length);
-        }
-    }
-
-    showDefaultMap() {
-        // Set up a default map (Default map type) for immediate interaction
-        this.currentPOIs = POIS_BY_MAP['Default'] || [];
-        this.poiStates = this.initializePOIStates();
-        
-        // Show interaction section
-        const interactionSection = document.getElementById('interaction-section');
-        interactionSection.style.display = 'block';
-        
-        // Render the default map
-        this.renderDefaultMap();
-    }
-
-    renderDefaultMap() {
-        console.log('Rendering default map for immediate interaction');
-        
-        const canvas = document.getElementById('map-canvas');
-        if (!canvas) {
-            console.error('Canvas element not found!');
-            return;
-        }
-        
-        canvas.style.display = 'block';
-        document.getElementById('seed-image-container').style.display = 'none';
-        
-        this.canvas = canvas;
-        this.ctx = canvas.getContext('2d');
-
-        // Try to load the default POI image, fall back to placeholder if needed
-        this.drawDefaultMapWithImage();
-        this.setupCanvasEventListeners();
-    }
-
-    drawDefaultMap() {
-        this.ctx.clearRect(0, 0, CANVAS_SIZE, CANVAS_SIZE);
-        
-        // Draw a nice default background
-        const gradient = this.ctx.createRadialGradient(CANVAS_SIZE/2, CANVAS_SIZE/2, 0, CANVAS_SIZE/2, CANVAS_SIZE/2, CANVAS_SIZE/2);
-        gradient.addColorStop(0, '#34495e');
-        gradient.addColorStop(0.7, '#2c3e50');
-        gradient.addColorStop(1, '#1a1a2e');
-        this.ctx.fillStyle = gradient;
-        this.ctx.fillRect(0, 0, CANVAS_SIZE, CANVAS_SIZE);
-        
-        // Add decorative border
-        this.ctx.strokeStyle = '#4fc3f7';
-        this.ctx.lineWidth = 4;
-        this.ctx.strokeRect(10, 10, CANVAS_SIZE - 20, CANVAS_SIZE - 20);
-        
-        // Add title
-        this.ctx.fillStyle = '#ffd700';
-        this.ctx.font = 'bold 28px Inter, sans-serif';
-        this.ctx.textAlign = 'center';
-        this.ctx.textBaseline = 'middle';
-        const mapTitle = this.chosenMap ? `${this.chosenMap} Map Area` : 'Default Map Area';
-        this.ctx.fillText(mapTitle, CANVAS_SIZE / 2, CANVAS_SIZE / 2 - 60);
-        
-        this.ctx.fillStyle = '#4fc3f7';
-        this.ctx.font = 'bold 18px Inter, sans-serif';
-        this.ctx.fillText('Click orange dots to mark POI locations', CANVAS_SIZE / 2, CANVAS_SIZE / 2 - 20);
-        
-        this.ctx.fillStyle = '#ffffff';
-        this.ctx.font = '14px Inter, sans-serif';
-        this.ctx.fillText('Select Nightlord and Map above for accurate seed detection', CANVAS_SIZE / 2, CANVAS_SIZE / 2 + 20);
-
-        // Draw POIs for Default map
-        this.currentPOIs.forEach(poi => {
-            const state = this.poiStates[poi.id];
-            this.drawPOI(poi, state);
-        });
-        
-        console.log(`Drew default map with ${this.currentPOIs.length} POIs`);
-    }
-
-    drawDefaultMapWithImage() {
-        // Try to use the actual Default POI image if available
-        const defaultMapImg = this.images.maps['Default'];
-        
-        if (defaultMapImg && defaultMapImg.complete && defaultMapImg.naturalWidth > 0) {
-            // Use the actual POI image
-            this.ctx.clearRect(0, 0, CANVAS_SIZE, CANVAS_SIZE);
-            this.ctx.drawImage(defaultMapImg, 0, 0, CANVAS_SIZE, CANVAS_SIZE);
-            
-            // Draw POIs on top
-            this.currentPOIs.forEach(poi => {
-                const state = this.poiStates[poi.id];
-                this.drawPOI(poi, state);
-            });
-            
-            console.log(`Drew default map with actual POI image and ${this.currentPOIs.length} POIs`);
-        } else {
-            // Fall back to placeholder
-            this.drawDefaultMap();
-        }
-    }
-
-    drawMapWithSelectedImage() {
-        // Use the selected map's POI image if available
-        const mapImg = this.images.maps[this.chosenMap];
-        
-        if (mapImg && mapImg.complete && mapImg.naturalWidth > 0) {
-            // Use the actual POI image for the selected map
-            this.ctx.clearRect(0, 0, CANVAS_SIZE, CANVAS_SIZE);
-            this.ctx.drawImage(mapImg, 0, 0, CANVAS_SIZE, CANVAS_SIZE);
-            
-            // Draw POIs on top
-            this.currentPOIs.forEach(poi => {
-                const state = this.poiStates[poi.id];
-                this.drawPOI(poi, state);
-            });
-            
-            console.log(`Drew ${this.chosenMap} map with actual POI image and ${this.currentPOIs.length} POIs`);
-        } else {
-            // Fall back to placeholder with map name
-            this.drawDefaultMap();
-        }
-    }
-
-    selectNightlord(nightlord) {
-        // Toggle off if clicking the same nightlord
-        if (this.chosenNightlord === nightlord) {
-            this.chosenNightlord = null;
-            // Update UI
-            document.getElementById('chosen-nightlord').textContent = '未选择';
-            document.querySelectorAll('.nightlord-btn').forEach(btn => btn.classList.remove('active'));
-            this.updateGameState();
-            return;
-        }
-
-        this.chosenNightlord = nightlord;
-        
-        // Update UI
-        const zhName = NIGHTLORD_NAME_ZH[nightlord] || nightlord;
-        document.getElementById('chosen-nightlord').textContent = zhName;
-        
-        // Update button states
-        document.querySelectorAll('.nightlord-btn').forEach(btn => {
-            btn.classList.toggle('active', btn.dataset.nightlord === nightlord);
-        });
-
-        this.updateGameState();
-    }
-
-    selectMap(map) {
-        // Toggle off if clicking the same map
-        if (this.chosenMap === map) {
-            this.chosenMap = null;
-            this.currentPOIs = POIS_BY_MAP['Default'] || [];
-            this.poiStates = this.initializePOIStates();
-            // Auto-disable POI filtering when map is unset
-            this.poiFilterEnabled = false;
-            const toggleBtn = document.getElementById('toggle-poi-filter-btn');
-            if (toggleBtn) {
-                toggleBtn.classList.remove('active');
-                toggleBtn.textContent = '兴趣点筛选模式【已关闭】';
-            }
-            // Update UI
-            document.getElementById('chosen-map').textContent = '未选择';
-            document.querySelectorAll('.map-btn').forEach(btn => btn.classList.remove('active'));
-            this.updateGameState();
-            return;
-        }
-
-        this.chosenMap = map;
-        this.currentPOIs = POIS_BY_MAP[map] || [];
-        this.poiStates = this.initializePOIStates();
-        
-        console.log(`Selected map: ${map}, POIs: ${this.currentPOIs.length}`);
-        
-        // Update UI
-        const zhMap = MAP_NAME_ZH[map] || map;
-        document.getElementById('chosen-map').textContent = zhMap;
-        
-        // Update button states
-        document.querySelectorAll('.map-btn').forEach(btn => {
-            btn.classList.toggle('active', btn.dataset.map === map);
-        });
-
-
-        // Re-render the map with new POIs
-        if (this.canvas && this.ctx) {
-            if (this.chosenNightlord) {
-                this.renderMap(); // Full render if both are selected
-            } else {
-                this.drawMapWithSelectedImage(); // Use selected map image if available
-            }
-        }
-
-        this.updateGameState();
-    }
-
-    initializePOIStates() {
-        const states = {};
-        this.currentPOIs.forEach(poi => {
-            states[poi.id] = 'dot';
-        });
-        return states;
-    }
-
-    updateGameState() {
-        // Hide possible seeds section when changing selections
-        this.hidePossibleSeeds();
-        
-        if (this.chosenNightlord && this.chosenMap) {
-            // Keep using the original clickable coordinates for user interaction
-            this.currentPOIs = POIS_BY_MAP[this.chosenMap] || [];
-            this.poiStates = this.initializePOIStates();
-            
-            this.showInteractionSection();
-            this.showResultsSection();
-            this.renderMap();
-            this.updateSeedFiltering();
-            this.hideSelectionOverlay();
-        } else {
-            // Always update seed count when selections change
-            this.updateSeedCount();
-            // 仅选地图 + 启用POI筛选：进入POI交互
-            if (this.poiFilterEnabled && this.chosenMap && !this.chosenNightlord) {
-                this.currentPOIs = POIS_BY_MAP[this.chosenMap] || [];
-                this.poiStates = this.initializePOIStates();
-                this.showInteractionSection();
-                this.showResultsSection();
-                this.renderMap();
-                this.updateSeedFiltering();
-                this.hideSelectionOverlay();
+                if (revision !== this.revision) return;
+                this.pending = null;
+                img.hidden = false;
+                this.status.hidden = true;
                 return;
             }
-            // If only nightlord is selected, show all seeds for that nightlord (across maps)
-            if (this.chosenNightlord && !this.chosenMap) {
-                const nightlordFilter = this.chosenNightlord === 'Unknown' ? null : this.chosenNightlord;
-                const seedsByNightlord = getFilteredSeeds(nightlordFilter, null);
-                this.showPossibleSeeds(seedsByNightlord);
-                // Default behavior: show first seed image instead of POI canvas
-                if (seedsByNightlord.length > 0) {
-                    this.hideSelectionOverlay();
-                    this.selectSeedFromGrid(seedsByNightlord[0].seedNumber);
-                }
-            } else if (!this.chosenNightlord && this.chosenMap) {
-                // If only map is selected, show all seeds for that map
-                const seedsByMap = getFilteredSeeds(null, this.chosenMap);
-                this.showPossibleSeeds(seedsByMap);
-                if (seedsByMap.length > 0) {
-                    this.hideSelectionOverlay();
-                    this.selectSeedFromGrid(seedsByMap[0].seedNumber);
-                }
-            } else {
-                // Nothing selected: show all seeds and results panel
-                this.showResultsSection();
-                this.hideSelectionOverlay();
-                const allSeeds = SEEDS;
-                this.updateSeedCountDisplay(allSeeds.length);
-                this.showPossibleSeeds(allSeeds);
-            }
-        }
-    }
-
-    showInteractionSection() {
-        const interactionSection = document.getElementById('interaction-section');
-        interactionSection.style.display = 'block';
-    }
-
-    showResultsSection() {
-        const resultsSection = document.getElementById('results-section');
-        resultsSection.style.display = 'block';
-    }
-
-    showSelectionOverlay() {
-        const overlay = document.getElementById('selection-overlay');
-        if (overlay) {
-            overlay.style.display = 'flex';
-        }
-    }
-
-    hideSelectionOverlay() {
-        const overlay = document.getElementById('selection-overlay');
-        if (overlay) {
-            overlay.style.display = 'none';
-        }
-    }
-
-    setupContextMenu() {
-        this.contextMenu = document.getElementById('poi-context-menu');
-
-        // 菜单项是每次打开时按点位候选动态生成的，因此用事件委托
-        this.contextMenu.addEventListener('click', (e) => {
-            const item = e.target.closest('.context-menu-item');
-            if (!item) return;
-            const type = item.dataset.type;
-            if (this.currentRightClickedPOI) {
-                this.poiStates[this.currentRightClickedPOI.id] = type;
-                this.drawMap(this.images.maps[this.chosenMap]);
-                this.updateSeedFiltering();
-            }
-            this.hideContextMenu();
-        });
-    }
-
-    // 单个菜单项的 HTML
-    contextMenuItemHTML(type) {
-        if (type === POI_EMPTY) {
-            return `<div class="context-menu-item" data-type="${POI_EMPTY}">
-                        <span class="context-menu-dot"></span>该点位没有建筑
-                    </div>`;
-        }
-        if (type === POI_OTHER) {
-            return `<div class="context-menu-item" data-type="${POI_OTHER}">
-                        <i class="fas fa-question-circle"></i>其他兴趣点
-                    </div>`;
-        }
-        const info = (typeof TYPE_INFO !== 'undefined' && TYPE_INFO[type]) || null;
-        const label = info ? info.label : type;
-        const icon = info ? info.icon : 'assets/images/church.png';
-        return `<div class="context-menu-item" data-type="${type}" title="${label}">
-                    <img src="${icon}" alt="${label}" class="context-menu-icon">${label}
-                </div>`;
-    }
-
-    showContextMenu(x, y) {
-        if (!this.contextMenu) return;
-        const poi = this.currentRightClickedPOI;
-        const options = (poi && Array.isArray(poi.options) && poi.options.length)
-            ? poi.options
-            : ['church', 'mage', 'village'];
-        this.contextMenu.innerHTML = options.map(t => this.contextMenuItemHTML(t)).join('')
-            + this.contextMenuItemHTML(POI_EMPTY);
-        this.contextMenu.classList.toggle('context-menu--wide', options.length > 8);
-        this.contextMenu.style.display = 'block';
-
-        // 位置：避免超出视口
-        const rect = this.contextMenu.getBoundingClientRect();
-        const left = Math.max(4, Math.min(x, window.innerWidth - rect.width - 8));
-        const top = Math.max(4, Math.min(y, window.innerHeight - rect.height - 8));
-        this.contextMenu.style.left = `${left}px`;
-        this.contextMenu.style.top = `${top}px`;
-    }
-
-    hideContextMenu() {
-        if (this.contextMenu) {
-            this.contextMenu.style.display = 'none';
-        }
-        this.currentRightClickedPOI = null;
-    }
-
-    renderMap() {
-        if (this.showingSeedImage) return;
-
-        console.log(`Rendering map for ${this.chosenMap}`);
-        
-        const mapContainer = document.querySelector('.map-container');
-        const canvas = document.getElementById('map-canvas');
-        const seedImageContainer = document.getElementById('seed-image-container');
-        
-        if (!canvas) {
-            console.error('Canvas element not found!');
-            return;
-        }
-        
-        canvas.style.display = 'block';
-        seedImageContainer.style.display = 'none';
-        
-        this.canvas = canvas;
-        this.ctx = canvas.getContext('2d');
-
-        const mapImage = this.images.maps[this.chosenMap];
-        
-        if (!mapImage) {
-            console.error(`Map image not found for ${this.chosenMap}`);
-            // Draw anyway with placeholder
-            this.drawMap(null);
-        } else if (mapImage.complete) {
-            console.log(`Map image ready for ${this.chosenMap}`);
-            this.drawMap(mapImage);
-        } else {
-            console.log(`Waiting for map image to load: ${this.chosenMap}`);
-            mapImage.onload = () => {
-                console.log(`Map image loaded: ${this.chosenMap}`);
-                this.drawMap(mapImage);
-            };
-            // Also draw immediately with what we have
-            this.drawMap(mapImage);
-        }
-
-        this.setupCanvasEventListeners();
-    }
-
-    drawMap(mapImage) {
-        this.ctx.clearRect(0, 0, CANVAS_SIZE, CANVAS_SIZE);
-        
-        // Always draw a background first
-        this.ctx.fillStyle = '#2b2b2b';
-        this.ctx.fillRect(0, 0, CANVAS_SIZE, CANVAS_SIZE);
-        
-        // Draw map image if available
-        if (mapImage && mapImage.complete && mapImage.naturalWidth > 0) {
-            try {
-                this.ctx.drawImage(mapImage, 0, 0, CANVAS_SIZE, CANVAS_SIZE);
-            } catch (error) {
-                console.warn('Error drawing map image:', error);
-                // Draw placeholder background
-                const gradient = this.ctx.createLinearGradient(0, 0, CANVAS_SIZE, CANVAS_SIZE);
-                gradient.addColorStop(0, '#2c3e50');
-                gradient.addColorStop(1, '#34495e');
-                this.ctx.fillStyle = gradient;
-                this.ctx.fillRect(0, 0, CANVAS_SIZE, CANVAS_SIZE);
-                
-                // Add text
-                this.ctx.fillStyle = '#ffffff';
-                this.ctx.font = 'bold 20px Inter, sans-serif';
-                this.ctx.textAlign = 'center';
-                this.ctx.textBaseline = 'middle';
-                this.ctx.fillText(`${this.chosenMap} Map`, CANVAS_SIZE / 2, CANVAS_SIZE / 2);
-                this.ctx.font = '14px Inter, sans-serif';
-                this.ctx.fillText('Click on orange dots to mark POIs', CANVAS_SIZE / 2, CANVAS_SIZE / 2 + 30);
-            }
-        }
-
-        // Always draw POIs (they should be visible even without background image)
-        this.currentPOIs.forEach(poi => {
-            const state = this.poiStates[poi.id];
-            this.drawPOI(poi, state);
-        });
-        
-        console.log(`Drew map with ${this.currentPOIs.length} POIs for ${this.chosenMap}`);
-    }
-
-    // Clear all selected POIs when in POI filter mode, keep nightlord/map
-    clearAllPOISelections() {
-        // Only works in POI filter mode
-        if (!this.poiFilterEnabled) {
-            // alert('仅在【兴趣点筛选模式】开启时可移除兴趣点');
-            return;
-        }
-        // Require map to be selected (nightlord optional)
-        if (!this.chosenMap) {
-            // alert('请先选择【特殊地形】');
-            return;
-        }
-
-        // Reinitialize POI states (equivalent to clearing current selections)
-        this.poiStates = this.initializePOIStates();
-        this.currentRightClickedPOI = null;
-        this.hideContextMenu();
-
-        // Redraw map and update filtering results
-        if (this.canvas && this.ctx) {
-            this.drawMap(this.images.maps[this.chosenMap]);
-        }
-        // Return to POI页面: show map canvas, hide seed image, and refresh list
-        const canvas = document.getElementById('map-canvas');
-        const seedImageContainer = document.getElementById('seed-image-container');
-        if (canvas && seedImageContainer) {
-            canvas.style.display = 'block';
-            seedImageContainer.style.display = 'none';
-        }
-        this.showingSeedImage = false;
-
-        // Update seeds list based on cleared POIs (still filtered by map and optionally nightlord)
-        this.updateSeedFiltering();
-    }
-
-    drawPOI(poi, state) {
-        // Scale POI coordinates from base (768) to canvas size
-        const COORD_BASE_SIZE = 768;
-        const DRAW_SCALE = CANVAS_SIZE / COORD_BASE_SIZE;
-        const x = poi.x * DRAW_SCALE;
-        const y = poi.y * DRAW_SCALE;
-
-        if (state === 'dot') {
-            this.drawDot(x, y, '', '#ff8c00');
-            return;
-        }
-        if (state === POI_EMPTY) {
-            this.drawDot(x, y, '×', '#808080');
-            return;
-        }
-        if (state === POI_OTHER || state === 'unknown') {
-            this.drawDot(x, y, '?', '#808080');
-            return;
-        }
-        // 其余都是具体建筑类型：优先用生成好的建造物图标，老三类回退到通用图标
-        const info = (typeof TYPE_INFO !== 'undefined' && TYPE_INFO[state]) || null;
-        if (info && this.getTypeIcon(state)) {
-            this.drawIcon(this.getTypeIcon(state), x, y);
-        } else if (state === 'church' && this.images.favicon.complete && this.images.favicon.naturalWidth > 0) {
-            this.drawIcon(this.images.favicon, x, y);
-        } else if (this.images[state] && this.images[state].complete) {
-            this.drawIcon(this.images[state], x, y);
-        } else {
-            this.drawDot(x, y, '', '#ff8c00');
-        }
-    }
-
-    // 懒加载类型图标
-    getTypeIcon(type) {
-        const info = (typeof TYPE_INFO !== 'undefined' && TYPE_INFO[type]) || null;
-        if (!info) return null;
-        if (!this.typeIcons) this.typeIcons = {};
-        if (!this.typeIcons[type]) {
-            const img = new Image();
-            img.src = info.icon;
-            this.typeIcons[type] = img;
-        }
-        const img = this.typeIcons[type];
-        return (img.complete && img.naturalWidth > 0) ? img : null;
-    }
-
-    drawDot(x, y, label, color) {
-        const COORD_BASE_SIZE = 768;
-        const DRAW_SCALE = CANVAS_SIZE / COORD_BASE_SIZE;
-        this.ctx.beginPath();
-        this.ctx.arc(x, y, (ICON_SIZE * DRAW_SCALE) / 2, 0, 2 * Math.PI);
-        this.ctx.fillStyle = color;
-        this.ctx.fill();
-        this.ctx.strokeStyle = '#000000';
-        this.ctx.lineWidth = 2;
-        this.ctx.stroke();
-
-        if (label) {
-            this.ctx.fillStyle = '#000000';
-            this.ctx.font = 'bold 16px Inter, sans-serif';
-            this.ctx.textAlign = 'center';
-            this.ctx.textBaseline = 'middle';
-            this.ctx.fillText(label, x, y);
-        }
-    }
-
-    drawIcon(image, x, y) {
-        const COORD_BASE_SIZE = 768;
-        const DRAW_SCALE = CANVAS_SIZE / COORD_BASE_SIZE;
-        if (image.complete) {
-            const size = ICON_SIZE * DRAW_SCALE;
-            this.ctx.drawImage(image, x - size / 2, y - size / 2, size, size);
-        }
-    }
-
-    setupCanvasEventListeners() {
-        // Left click - open selection menu (church/mage/village/other)
-        this.canvas.addEventListener('click', (e) => {
-            if (!this.chosenMap || !this.poiFilterEnabled) {
-                console.log('请先选择特殊地形并开启兴趣点筛选');
-                return;
-            }
-            const pos = this.getMousePos(e);
-            const poi = this.findClickedPOI(pos.x, pos.y);
-            if (poi) {
-                this.currentRightClickedPOI = poi;
-                // Show existing context menu at the click position
-                this.showContextMenu(e.clientX, e.clientY);
-                // Prevent the document-level click handler from immediately hiding the menu
-                e.stopPropagation();
-            }
-        });
-
-        // Right click - delete current marker (reset to unmarked dot)
-        this.canvas.addEventListener('contextmenu', (e) => {
-            e.preventDefault();
-            if (!this.chosenMap || !this.poiFilterEnabled) {
-                console.log('请先选择特殊地形并开启兴趣点筛选');
-                return;
-            }
-            const pos = this.getMousePos(e);
-            const poi = this.findClickedPOI(pos.x, pos.y);
-            if (poi) {
-                this.poiStates[poi.id] = 'dot';
-                this.hideContextMenu();
-                this.currentRightClickedPOI = null;
-                if (this.chosenMap) {
-                    this.drawMap(this.images.maps[this.chosenMap]);
-                } else {
-                    this.drawDefaultMapWithImage();
-                }
-                this.updateSeedFiltering();
-            }
-        });
-
-        // Middle click - mark as unknown
-        this.canvas.addEventListener('mousedown', (e) => {
-            if (e.button === 1) {
-                e.preventDefault();
-                if (!this.chosenMap || !this.poiFilterEnabled) {
-                    console.log('请先选择特殊地形并开启兴趣点筛选');
-                    return;
-                }
-                const pos = this.getMousePos(e);
-                const poi = this.findClickedPOI(pos.x, pos.y);
-                if (poi) {
-                    this.poiStates[poi.id] = 'unknown';
-                    if (this.chosenMap) {
-                        this.drawMap(this.images.maps[this.chosenMap]);
-                    } else {
-                        this.drawDefaultMapWithImage();
-                    }
-                    this.updateSeedFiltering();
-                }
-            }
-        });
-
-        // Prevent middle click scroll
-        this.canvas.addEventListener('auxclick', (e) => {
-            if (e.button === 1) {
-                e.preventDefault();
-            }
-        });
-    }
-
-    getMousePos(event) {
-        const rect = this.canvas.getBoundingClientRect();
-        const scaleX = this.canvas.width / rect.width;
-        const scaleY = this.canvas.height / rect.height;
-        
-        return {
-            x: (event.clientX - rect.left) * scaleX,
-            y: (event.clientY - rect.top) * scaleY
+            this.status.querySelector('span').textContent = '地图加载失败';
+            this.retry.hidden = false;
+            this.retry.onclick = () => this.show(img, preview, original);
         };
-    }
-
-    findClickedPOI(x, y) {
-        const COORD_BASE_SIZE = 768;
-        const DRAW_SCALE = CANVAS_SIZE / COORD_BASE_SIZE;
-        return this.currentPOIs.find(poi => {
-            const dx = x - poi.x * DRAW_SCALE;
-            const dy = y - poi.y * DRAW_SCALE;
-            const distance = Math.sqrt(dx * dx + dy * dy);
-            return distance <= (ICON_SIZE * DRAW_SCALE) / 2;
-        });
-    }
-
-    resetMap() {
-        // Clear selections
-        this.chosenNightlord = null;
-        this.chosenMap = null;
-        // Disable POI filtering
-        this.poiFilterEnabled = false;
-        const toggleBtn = document.getElementById('toggle-poi-filter-btn');
-        if (toggleBtn) {
-            toggleBtn.classList.remove('active');
-            toggleBtn.textContent = '兴趣点筛选模式【已关闭】';
-        }
-        // Clear button highlights
-        document.querySelectorAll('.nightlord-btn').forEach(btn => btn.classList.remove('active'));
-        document.querySelectorAll('.map-btn').forEach(btn => btn.classList.remove('active'));
-        // Reset selection labels
-        const nightlordLabel = document.getElementById('chosen-nightlord');
-        const mapLabel = document.getElementById('chosen-map');
-        if (nightlordLabel) nightlordLabel.textContent = '未选择';
-        if (mapLabel) mapLabel.textContent = '未选择';
-        
-        // Reset POIs to default map for drawing baseline
-        this.currentPOIs = POIS_BY_MAP['Default'] || [];
-        this.poiStates = this.initializePOIStates();
-        this.showingSeedImage = false;
-        
-        // Hide possible seeds section
-        this.hidePossibleSeeds();
-        
-        // Draw default baseline and show overlay
-        if (this.currentPOIs.length > 0 && this.canvas && this.ctx) {
-            this.drawDefaultMapWithImage();
-        }
-        
-        // Show the canvas and hide seed image container
-        const canvas = document.getElementById('map-canvas');
-        const seedImageContainer = document.getElementById('seed-image-container');
-        canvas.style.display = 'block';
-        seedImageContainer.style.display = 'none';
-        
-        // Update counts and lists
-        this.hideSelectionOverlay();
-        this.showSelectionOverlay();
-        this.hidePossibleSeeds();
-        this.updateSeedCount();
-        // 重置后恢复默认：展示全部种子列表并允许直接浏览
-        try {
-            const allSeeds = SEEDS;
-            if (Array.isArray(allSeeds) && allSeeds.length > 0) {
-                this.showPossibleSeeds(allSeeds);
-                this.updateSeedCountDisplay(allSeeds.length);
-            }
-        } catch (_) {
-            // 忽略异常，保持计数已更新
-        }
-    }
-
-
-    updateSeedCount() {
-        const filteredSeeds = getFilteredSeeds(this.chosenNightlord, this.chosenMap);
-        this.updateSeedCountDisplay(filteredSeeds.length);
-    }
-
-    updateSeedFiltering() {
-        const states = this.poiFilterEnabled ? this.poiStates : {};
-        const seeds = getFilteredSeeds(this.chosenNightlord, this.chosenMap, states);
-        this.updateSeedCountDisplay(seeds.length);
-        this.showPossibleSeeds(seeds);
-        if (!this.poiFilterEnabled && this.chosenNightlord && this.chosenMap && seeds.length) {
-            this.selectSeedFromGrid(seeds[0].seedNumber);
-        }
-    }
-
-    updateSeedCountDisplay(count) {
-        const seedCountElement = document.getElementById('seed-count');
-        seedCountElement.textContent = count;
-        seedCountElement.className = count === 0 ? 'seed-count no-seeds' : 'seed-count';
-    }
-
-    showNoSeedsFound() {
-        const seedCountElement = document.getElementById('seed-count');
-        seedCountElement.innerHTML = '<span style="color: #e74c3c; font-weight: 600;">未找到匹配的种子<br>请重置地图！</span>';
-    }
-
-
-    showSeedImage(mapSeed) {
-        const canvas = document.getElementById('map-canvas');
-        const seedImageContainer = document.getElementById('seed-image-container');
-        // Ensure selection overlay does not block the view when showing a seed image
-        this.hideSelectionOverlay();
-        
-        canvas.style.display = 'none';
-        seedImageContainer.style.display = 'block';
-        
-        // 使用浏览器默认加载指示，不再创建自定义覆盖层
-
-        const seedStr = mapSeed.toString().padStart(3, '0');
-        const cacheBust = Date.now();
-        const localUrl = `assets/pattern-zh-CN/${seedStr}.jpg?v=${cacheBust}`;
-        // const remoteUrl = `https://www.trc-playground.hu/GameZ/NightreignSeeds/Seeds/${seedStr}.jpg`;
-        
-        // Prefer local zh-CN image; 仅使用占位容器与默认加载
-        seedImageContainer.innerHTML = `
-            <center>
-                <a href="${localUrl}" target="_blank">
-                    <div class="seed-image-wrapper">
-                        <img id="seed-image" class="seed-image" src="" alt="Seed ${mapSeed}" style="opacity: 0;"
-                             onload="this.style.opacity='1';"
-                             onerror="this.onerror=null;">
-                    </div>
-                </a>
-                <br>
-                <b style="color: #ffd700;">地图种子：${mapSeed}</b>
-                <br>
-                <small style="color: #4fc3f7;">点击图片可在新标签页中打开</small>
-            </center>
-        `;
-        // 设置实际图片地址，触发加载
-        const imgEl = document.getElementById('seed-image');
-        if (imgEl) {
-            imgEl.src = localUrl;
-        }
-        // ==========================测试用===============================================
-        // Optional: simulate image loading delay via URL param ?imgDelay=ms
-    //     try {
-    //         const val = new URLSearchParams(location.search).get('imgDelay');
-    //         const ms = parseInt(val, 10);
-    //         const delayMs = isNaN(ms) ? 0 : Math.max(0, ms);
-    //         const imgEl = document.getElementById('seed-image');
-    //         const setSrc = () => { if (imgEl) imgEl.src = localUrl; };
-    //         if (delayMs > 0) {
-    //             setTimeout(setSrc, delayMs);
-    //         } else {
-    //             setSrc();
-    //         }
-    //     } catch (_) {
-    //         const imgEl = document.getElementById('seed-image');
-    //         if (imgEl) imgEl.src = localUrl;
-    //     }
-    // }
-    }
-
-// =========================================================================
-
-    showError(message) {
-        const loadingSection = document.getElementById('loading-section');
-        loadingSection.innerHTML = `
-            <div class="loading-indicator">
-                <i class="fas fa-exclamation-triangle" style="color: #e74c3c;"></i>
-                <p style="color: #e74c3c;">${message}</p>
-            </div>
-        `;
-    }
-
-    showHelpModal() {
-        const helpModal = document.getElementById('help-modal');
-        helpModal.style.display = 'flex';
-        document.body.style.overflow = 'hidden';
-    }
-
-    hideHelpModal() {
-        const helpModal = document.getElementById('help-modal');
-        helpModal.style.display = 'none';
-        document.body.style.overflow = '';
-    }
-
-    showPossibleSeeds(seeds) {
-        this.showingSeedImage = false;
-        if (this.chosenNightlord && this.chosenMap) {
-            this.renderMap();
-        }
-        
-        // Store seeds for arrow key navigation
-        this.availableSeeds = seeds.sort((a, b) => a.seedNumber - b.seedNumber);
-        this.currentSeedIndex = -1;
-        
-        // Show the possible seeds section
-        const possibleSeedsSection = document.getElementById('possible-seeds-section');
-        const possibleSeedsGrid = document.getElementById('possible-seeds-grid');
-        
-        possibleSeedsSection.style.display = 'block';
-        
-        // Clear existing seeds
-        possibleSeedsGrid.innerHTML = '';
-        
-        // Add each seed as a clickable item
-        this.availableSeeds.forEach((seed, index) => {
-            const seedItem = document.createElement('div');
-            seedItem.className = 'seed-item';
-            seedItem.textContent = seed.seedNumber;
-            seedItem.addEventListener('click', () => {
-                this.currentSeedIndex = index;
-                this.selectSeedFromGrid(seed.seedNumber);
-            });
-            possibleSeedsGrid.appendChild(seedItem);
-        });
-        
-        if (this.availableSeeds.length > 0) {
-            setTimeout(() => {
-                // Only auto-display if there's exactly 1 seed left (definitive match)
-                // Don't auto-highlight for multiple seeds - let user browse manually
-                if (this.availableSeeds.length === 1 && this.chosenNightlord && this.chosenMap && this.poiFilterEnabled) {
-                    this.selectSeedFromGrid(this.availableSeeds[0].seedNumber);
-                }
-            }, 100);
-        }
-    }
-
-    selectSeedFromGrid(seedNumber) {
-        // Remove previous selections
-        document.querySelectorAll('.seed-item.selected').forEach(item => {
-            item.classList.remove('selected');
-        });
-        
-        // Mark this seed as selected
-        const clickedItem = Array.from(document.querySelectorAll('.seed-item'))
-            .find(item => item.textContent == seedNumber);
-        if (clickedItem) {
-            clickedItem.classList.add('selected');
-        }
-        
-        // Always allow showing the seed image when a seed is clicked
-        this.showSeedImage(seedNumber);
-        this.showingSeedImage = true;
-    }
-
-    hidePossibleSeeds() {
-        const possibleSeedsSection = document.getElementById('possible-seeds-section');
-        // Keep the section visible but clear its content
-        if (possibleSeedsSection) {
-            const possibleSeedsGrid = document.getElementById('possible-seeds-grid');
-            if (possibleSeedsGrid) {
-                possibleSeedsGrid.innerHTML = '';
-            }
-        }
-        
-        // Clear seed navigation state
-        this.availableSeeds = [];
-        this.currentSeedIndex = -1;
-    }
-
-    handleSeedNavigation(e) {
-        if (this.availableSeeds.length === 0) return;
-        
-        let newIndex = this.currentSeedIndex;
-        
-        switch(e.key) {
-            case 'ArrowUp':
-                e.preventDefault();
-                newIndex = Math.max(0, this.currentSeedIndex - 1);
-                break;
-            case 'ArrowDown':
-                e.preventDefault();
-                newIndex = Math.min(this.availableSeeds.length - 1, this.currentSeedIndex + 1);
-                break;
-            case 'ArrowLeft':
-                e.preventDefault();
-                newIndex = Math.max(0, this.currentSeedIndex - 1);
-                break;
-            case 'ArrowRight':
-                e.preventDefault();
-                newIndex = Math.min(this.availableSeeds.length - 1, this.currentSeedIndex + 1);
-                break;
-            case 'Enter':
-                e.preventDefault();
-                if (this.currentSeedIndex >= 0) {
-                    const seed = this.availableSeeds[this.currentSeedIndex];
-                    this.selectSeedFromGrid(seed.seedNumber);
-                }
-                return;
-            default:
-                return;
-        }
-        
-        if (newIndex !== this.currentSeedIndex) {
-            this.currentSeedIndex = newIndex;
-            this.highlightCurrentSeed();
-            
-            // Immediately display the selected seed
-            const selectedSeed = this.availableSeeds[this.currentSeedIndex];
-            this.selectSeedFromGrid(selectedSeed.seedNumber);
-        }
-    }
-
-    highlightCurrentSeed() {
-        // Remove previous highlight
-        document.querySelectorAll('.seed-item.keyboard-selected').forEach(item => {
-            item.classList.remove('keyboard-selected');
-        });
-        
-        if (this.currentSeedIndex >= 0 && this.currentSeedIndex < this.availableSeeds.length) {
-            const seedItems = document.querySelectorAll('.seed-item');
-            if (seedItems[this.currentSeedIndex]) {
-                seedItems[this.currentSeedIndex].classList.add('keyboard-selected');
-                seedItems[this.currentSeedIndex].scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-            }
-        }
+        if (delay) this.timer = setTimeout(load, delay);
+        else load();
     }
 }
 
-// Initialize the application when DOM is loaded
-document.addEventListener('DOMContentLoaded', () => {
-    new NightreignMapRecogniser();
-});
+function pointIcon(type) {
+    const img = new Image();
+    img.alt = '';
+    img.decoding = 'async';
+    img.onerror = () => {
+        img.onerror = null;
+        img.src = TYPE_INFO[type].icon;
+    };
+    img.src = `assets/previews/icons/${type}.webp`;
+    return img;
+}
+
+const pointLabels = { empty: '该点位没有建筑', unknown: '其他兴趣点', dot: '取消标记' };
+
+class SeedFilter {
+    nightlord = null;
+    map = null;
+    poiEnabled = false;
+    states = {};
+    seeds = [];
+    index = -1;
+    image = new MapImage();
+    grid = byId('possible-seeds-grid');
+    menu = byId('poi-context-menu');
+    toggle = byId('toggle-poi-filter-btn');
+
+    constructor() {
+        document.querySelector('.filters').addEventListener('click', event => {
+            const button = event.target.closest('button');
+            if (!button) return;
+            const { nightlord, map } = button.dataset;
+            if (nightlord) {
+                this.nightlord = this.nightlord === nightlord ? null : nightlord;
+            } else {
+                if (map) {
+                    this.map = this.map === map ? null : map;
+                } else {
+                    this.map = null;
+                    this.nightlord = null;
+                }
+                this.states = {};
+                if (!this.map) this.poiEnabled = false;
+            }
+            this.filter();
+        });
+        this.toggle.addEventListener('click', () => {
+            if (this.poiEnabled && this.index !== -1) {
+                this.showPoints();
+                return;
+            }
+            this.poiEnabled = !this.poiEnabled;
+            this.states = {};
+            this.filter();
+        });
+        byId('clear-poi-btn').addEventListener('click', () => {
+            this.states = {};
+            this.filter();
+        });
+        this.grid.addEventListener('click', event => {
+            const button = event.target.closest('.seed-item');
+            if (button) this.select(Number(button.dataset.index));
+        });
+        byId('previous-seed').addEventListener('click', () => this.select(this.index - 1));
+        byId('next-seed').addEventListener('click', () => this.select(this.index + 1));
+        document.addEventListener('keydown', event => this.navigate(event));
+        this.setupPoints();
+        this.filter();
+    }
+
+    filter() {
+        this.closeMenu();
+        for (const key of ['nightlord', 'map']) {
+            const current = this[key];
+            const buttons = document.querySelectorAll('.' + key + '-btn');
+            for (const button of buttons) {
+                const active = button.dataset[key] === current;
+                button.setAttribute('aria-pressed', String(active));
+                if (active) byId('chosen-' + key).textContent = button.title || button.textContent;
+            }
+            if (!current) byId('chosen-' + key).textContent = '全部';
+        }
+        this.toggle.disabled = !this.map;
+        this.toggle.title = this.map ? '' : '请先选择特殊地形';
+        this.toggle.setAttribute('aria-pressed', String(this.poiEnabled));
+        byId('clear-poi-btn').hidden = !this.poiEnabled;
+        byId('clear-poi-btn').disabled = !Object.keys(this.states).length;
+
+        this.seeds = getFilteredSeeds(this.nightlord, this.map, this.states);
+        this.index = -1;
+        byId('seed-count').textContent = this.seeds.length;
+        byId('no-results').hidden = this.seeds.length > 0;
+        this.grid.hidden = !this.seeds.length;
+        this.grid.replaceChildren(...this.seeds.map((seed, index) => {
+            const button = document.createElement('button');
+            button.className = 'seed-item';
+            button.dataset.index = index;
+            button.textContent = seed.seedNumber;
+            button.tabIndex = index === 0 ? 0 : -1;
+            return button;
+        }));
+        this.grid.scrollTop = 0;
+
+        if (this.poiEnabled && !(this.nightlord && this.seeds.length === 1)) {
+            this.showPoints();
+        } else if ((this.map || this.nightlord) && this.seeds.length) {
+            this.select(0);
+        } else {
+            this.image.cancel();
+            this.view('empty', '地图预览', this.seeds.length
+                ? '选择特殊地形后可开启兴趣点筛选。'
+                : '当前条件没有匹配的地图，请调整筛选条件。');
+        }
+    }
+
+    view(mode, heading, hint) {
+        byId('view-heading').textContent = heading;
+        byId('map-hint').textContent = hint;
+        byId('selection-overlay').hidden = mode !== 'empty';
+        byId('seed-image-container').hidden = mode !== 'seed';
+        byId('seed-controls').hidden = mode !== 'seed';
+        byId('map-canvas').hidden = mode !== 'points';
+        this.toggle.textContent = !this.poiEnabled ? '兴趣点筛选'
+            : mode === 'seed' ? '返回标记' : '关闭筛选';
+    }
+
+    navigate(event) {
+        if (event.key === 'Escape') this.closeMenu(true);
+        if (event.altKey || event.ctrlKey || event.metaKey || !this.menu.hidden
+            || byId('help-modal').open || document.querySelector('.popover:not([hidden])')) return;
+        const offset = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[event.key];
+        if (!offset || !this.seeds.length || byId('map-canvas').contains(event.target)) return;
+        event.preventDefault();
+        const next = Math.max(0, this.index + offset);
+        // 连按时编号立即变更，只加载停下来的那张图。
+        this.select(next, 90);
+    }
+
+    select(index, delay = 0) {
+        if (!this.seeds[index] || this.index === index) return;
+        this.closeMenu();
+        const buttons = this.grid.children;
+        const old = buttons[Math.max(0, this.index)];
+        old.removeAttribute('aria-current');
+        old.tabIndex = -1;
+        this.index = index;
+        const current = buttons[index];
+        current.setAttribute('aria-current', 'true');
+        current.tabIndex = 0;
+        if (this.grid.contains(document.activeElement)) current.focus({ preventScroll: true });
+        const top = current.offsetTop;
+        const bottom = top + current.offsetHeight;
+        if (top < this.grid.scrollTop) this.grid.scrollTop = top;
+        else if (bottom > this.grid.scrollTop + this.grid.clientHeight) {
+            this.grid.scrollTop = bottom - this.grid.clientHeight;
+        }
+        const { seedNumber, mapType, nightlord } = this.seeds[index];
+        const name = document.querySelector(`[data-nightlord="${nightlord}"]`).textContent;
+        this.view('seed', `种子 ${seedNumber}`, `${name} · ${MAP_NAME_ZH[mapType]}　点击地图查看原图`);
+        byId('previous-seed').disabled = index === 0;
+        byId('next-seed').disabled = index === this.seeds.length - 1;
+        const id = String(seedNumber).padStart(3, '0');
+        const original = `assets/pattern-zh-CN/${id}.jpg`;
+        const link = byId('seed-image-container');
+        link.href = original;
+        link.setAttribute('aria-label', `打开种子 ${seedNumber} 原图`);
+        const img = byId('seed-image');
+        img.alt = `种子 ${seedNumber}，${name}，${MAP_NAME_ZH[mapType]}`;
+        this.image.show(img, `assets/previews/seeds/${id}.avif`, original, delay);
+    }
+
+    setupPoints() {
+        const points = byId('poi-points');
+        points.addEventListener('click', event => {
+            const button = event.target.closest('.point');
+            if (button) this.openMenu(button);
+        });
+        points.addEventListener('contextmenu', event => {
+            event.preventDefault();
+            const button = event.target.closest('.point');
+            if (button) this.mark(button, 'dot');
+        });
+        points.addEventListener('mousedown', event => {
+            if (event.button !== 1) return;
+            event.preventDefault();
+            const button = event.target.closest('.point');
+            if (button) this.mark(button, 'unknown');
+        });
+        this.menu.addEventListener('click', event => {
+            const button = event.target.closest('[data-type]');
+            if (button) this.mark(this.anchor, button.dataset.type);
+        });
+        document.addEventListener('pointerdown', event => {
+            if (!this.menu.contains(event.target)) this.closeMenu();
+        });
+        this.menu.addEventListener('focusout', event => {
+            if (event.relatedTarget && !this.menu.contains(event.relatedTarget)) this.closeMenu();
+        });
+        window.addEventListener('resize', () => this.closeMenu());
+        window.addEventListener('scroll', () => this.closeMenu(), { passive: true });
+    }
+
+    showPoints() {
+        const sameMap = !byId('map-canvas').hidden && this.displayedMap === this.map;
+        if (this.index !== -1) {
+            this.grid.children[this.index].removeAttribute('aria-current');
+            this.grid.children[this.index].tabIndex = -1;
+            this.grid.firstElementChild.tabIndex = 0;
+        }
+        this.index = -1;
+        this.view('points', MAP_NAME_ZH[this.map] + ' · 兴趣点', '点击橙色点标记建筑，右键或再次点开可取消标记。');
+        if (!sameMap) {
+            this.displayedMap = this.map;
+            const original = MAP_IMAGES[this.map];
+            const file = original.split('/').pop().replace('.png', '.avif');
+            const img = byId('poi-image');
+            img.alt = MAP_NAME_ZH[this.map] + '兴趣点底图';
+            this.image.show(img, 'assets/previews/maps/' + file, original);
+        }
+
+        // 点位与底图共用正方形容器，缩放时始终按原始 768 坐标系定位。
+        byId('poi-points').replaceChildren(...POIS_BY_MAP[this.map].map(point => {
+            const state = this.states[point.id];
+            const button = document.createElement('button');
+            button.className = 'point';
+            button.dataset.id = point.id;
+            button.style.left = (100 * point.x / 768) + '%';
+            button.style.top = (100 * point.y / 768) + '%';
+            const label = TYPE_INFO[state]?.label || pointLabels[state] || '未标记';
+            button.title = `点位 ${point.id} · ${label}`;
+            button.setAttribute('aria-label', button.title);
+            if (TYPE_INFO[state]) button.append(pointIcon(state));
+            else if (state) button.textContent = state === 'empty' ? '×' : '?';
+            return button;
+        }));
+    }
+
+    mark(button, type) {
+        const id = button.dataset.id;
+        if (type === 'dot') delete this.states[id];
+        else this.states[id] = type;
+        this.filter();
+        const target = this.index === -1 ? document.querySelector(`.point[data-id="${id}"]`) : this.toggle;
+        target.focus({ preventScroll: true });
+    }
+
+    openMenu(anchor) {
+        const { id } = anchor.dataset;
+        const point = POIS_BY_MAP[this.map].find(p => p.id === Number(id));
+        const types = [...point.options, 'empty'];
+        if (this.states[id]) types.unshift('dot');
+        this.anchor = anchor;
+        this.menu.replaceChildren(...types.map(type => {
+            const button = document.createElement('button');
+            button.className = 'context-menu-item';
+            button.dataset.type = type;
+            button.setAttribute('aria-pressed', String(this.states[id] === type));
+            if (TYPE_INFO[type]) button.append(pointIcon(type));
+            button.append(TYPE_INFO[type]?.label || pointLabels[type]);
+            return button;
+        }));
+        this.menu.classList.toggle('wide', types.length > 8);
+        this.menu.hidden = false;
+        this.menu.scrollTop = 0;
+        const rect = anchor.getBoundingClientRect();
+        const left = Math.min(rect.right, window.innerWidth - this.menu.offsetWidth - 8);
+        const top = Math.min(rect.top, window.innerHeight - this.menu.offsetHeight - 8);
+        this.menu.style.left = Math.max(8, left) + 'px';
+        this.menu.style.top = Math.max(8, top) + 'px';
+        this.menu.firstElementChild.focus({ preventScroll: true });
+    }
+
+    closeMenu(restoreFocus = false) {
+        if (this.menu.hidden) return;
+        this.menu.hidden = true;
+        if (restoreFocus) this.anchor.focus({ preventScroll: true });
+    }
+}
+
+setupHeader();
+try {
+    new SeedFilter();
+    document.querySelector('.filters').inert = false;
+    document.querySelector('main').setAttribute('aria-busy', 'false');
+    byId('loading-section').hidden = true;
+} catch (error) {
+    byId('loading-section').querySelector('span').textContent = '地图数据载入失败。';
+    console.error(error);
+}

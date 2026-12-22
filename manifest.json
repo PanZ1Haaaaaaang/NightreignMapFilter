@@ -1,17 +1,16 @@
 {
-    "name": "Elden Ring: Nightreign Map Seed Recogniser",
-    "short_name": "Nightreign Seeds",
-    "description": "Interactive tool to identify Nightreign map seeds based on point-of-interest locations",
-    "version": "2.0.0",
+    "name": "黑夜君临地图种子筛选器",
+    "short_name": "地图种子",
+    "description": "按夜王、特殊地形和兴趣点筛选地图种子",
     "icons": [
         {
-            "src": "https://trc-playground.hu/GameZ/NightreignSeeds/church-map-icon-nightreign-wiki-guide.png",
-            "sizes": "192x192",
+            "src": "assets/icons/site.png",
+            "sizes": "48x48",
             "type": "image/png"
         }
     ],
     "start_url": "./index.html",
     "display": "standalone",
-    "theme_color": "#1a1a2e",
-    "background_color": "#1a1a2e"
+    "theme_color": "#0e1624",
+    "background_color": "#0e1624"
 }

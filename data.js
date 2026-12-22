@@ -1,11 +1,3 @@
-const ICON_ASSETS = {
-    church: 'assets/images/church.png',
-    mage: 'assets/images/mage-tower.png',
-    village: 'assets/images/village.png'
-};
-const ICON_SIZE = 38;
-const CANVAS_SIZE = 900;
-
 // slots.js 提供地图和点位选项。seed-index.js 只包含筛选所需的类型编号。
 // 先按点位 id 解码一次，筛选时无需搜索坐标、解析完整校对数据或重复排序。
 const SEEDS = SEED_ROWS.map(([seedNumber, nightlord, mapType, codes]) => ({
