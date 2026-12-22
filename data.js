@@ -22,3 +22,9 @@ function getFilteredSeeds(nightlord, mapType, states = {}) {
         marked.every(point => matchesPoint(seed, point, states[point.id]))
     );
 }
+
+// 仅合并大菜单里反复出现的图标。预览生成器与页面共享同一份从上到下的排列。
+const WIDE_MENU_LIMIT = 8;
+const MENU_ICON_TYPES = [...new Set(Object.values(POIS_BY_MAP).flat()
+    .filter(point => point.options.length > WIDE_MENU_LIMIT)
+    .flatMap(point => point.options))].sort();

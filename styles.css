@@ -275,6 +275,7 @@ kbd { padding: 1px 5px; border: 1px solid #42516a; border-radius: 4px; font: inh
     position: absolute;
     display: grid;
     place-items: center;
+    grid-template: 100% / 100%;
     width: clamp(20px, 4.7%, 42px);
     transform: translate(-50%, -50%);
     aspect-ratio: 1;
@@ -330,7 +331,7 @@ kbd { padding: 1px 5px; border: 1px solid #42516a; border-radius: 4px; font: inh
     font-size: 13px;
 }
 
-.context-menu-item img { width: 30px; height: 30px; object-fit: contain; }
+.context-menu-item img { flex-shrink: 0; width: 30px; height: 30px; object-fit: contain; }
 dialog { width: min(540px, 92vw); max-height: 86dvh; padding: 24px; }
 dialog::backdrop { background: #050a12b8; }
 dialog h3 { margin-block: 18px 6px; color: var(--gold); }

@@ -1,11 +1,12 @@
 // 为网页生成轻量预览。原始 JPEG / PNG 始终保留，不参与覆盖。
 import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdirSync, readFileSync, existsSync, readdirSync, renameSync, statSync, writeFileSync } from 'node:fs';
-import { availableParallelism } from 'node:os';
+import { mkdirSync, readFileSync, existsSync, readdirSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
+import { availableParallelism, EOL } from 'node:os';
 import { dirname, join, parse } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs, promisify } from 'node:util';
+import appData from './app_data.cjs';
 
 const { values: args } = parseArgs({ options: {
     check: { type: 'boolean' },
@@ -36,15 +37,31 @@ const tasks = groups.flatMap(([group, dir, match, ext, options]) =>
         group, options, input: join(root, dir, file), key: `${group}/${parse(file).name}.${ext}`
     }))
 );
+// 长列表的候选合为一列等宽方格。小菜单仍按需取单个 WebP。
+const icons = appData.MENU_ICON_TYPES;
+if (icons.length > 1) {
+    const tiles = icons.map((_, i) => `[${i}:v]format=rgba,scale=72:72:force_original_aspect_ratio=decrease:flags=lanczos,`
+        + `pad=72:72:(ow-iw)/2:(oh-ih)/2:color=black@0,setsar=1[t${i}]`);
+    tiles.push(icons.map((_, i) => `[t${i}]`).join('') + `vstack=inputs=${icons.length}`);
+    tasks.push({
+        group: 'menu', key: 'menu/points.webp',
+        input: icons.map(type => join(root, 'icons/construct', type + '.png')),
+        options: ['-filter_complex', tiles.join(';'), '-c:v', 'libwebp', '-quality', '86', '-compression_level', '5']
+    });
+}
 const jobs = tasks.values();
 const hashes = {};
 const summary = {};
 let done = 0;
-const digest = (file, options = []) => createHash('sha256').update(JSON.stringify(options))
-    .update(readFileSync(file)).digest('hex').slice(0, 20);
+function digest(files, options = []) {
+    const hash = createHash('sha256').update(JSON.stringify(options));
+    for (const file of [files].flat()) hash.update(readFileSync(file));
+    return hash.digest('hex').slice(0, 20);
+}
 
 async function worker() {
     for (const { group, input, key, options } of jobs) {
+        const sources = [input].flat();
         const target = join(output, key);
         const sourceHash = digest(input, options);
         let targetHash = existsSync(target) && digest(target);
@@ -53,22 +70,29 @@ async function worker() {
             if (args.check) throw Error(`预览缺失、已变动或过期：${key}，请运行 node tools/build_previews.mjs`);
             mkdirSync(dirname(target), { recursive: true });
             const temporary = join(dirname(target), `.tmp-${process.pid}-${parse(target).base}`);
-            await encode('ffmpeg', ['-nostdin', '-v', 'error', '-y', '-threads', '1', '-i', input,
-                '-map_metadata', '-1', '-frames:v', '1', ...options, temporary], { windowsHide: true });
-            renameSync(temporary, target);
+            try {
+                const inputs = sources.flatMap(file => ['-threads', '1', '-i', file]);
+                await encode('ffmpeg', [
+                    '-nostdin', '-v', 'error', '-y', ...inputs, '-map_metadata', '-1',
+                    '-frames:v', '1', ...options, temporary
+                ], { windowsHide: true });
+                renameSync(temporary, target);
+            } finally {
+                if (existsSync(temporary)) unlinkSync(temporary);
+            }
             targetHash = digest(target);
             stats.rebuilt++;
         }
         hashes[key] = `${sourceHash}:${targetHash}`;
         stats.count++;
-        stats.sourceBytes += statSync(input).size;
+        stats.sourceBytes += sources.reduce((sum, file) => sum + statSync(file).size, 0);
         stats.previewBytes += statSync(target).size;
         if (++done % 50 === 0 && !args.check) console.log(`已处理 ${done}/${tasks.length}`);
     }
 }
 
 await Promise.all(Array.from({ length: concurrency }, worker));
-for (const [group] of groups) {
+for (const group of new Set([...groups.map(g => g[0]), ...Object.keys(summary)])) {
     if (!summary[group]) throw Error('找不到原图：' + group);
     const obsolete = readdirSync(join(output, group)).filter(file => !hashes[`${group}/${file}`]);
     if (obsolete.length) throw Error(`请检查多余预览 ${group}：${obsolete.join(', ')}`);
@@ -77,6 +101,6 @@ const next = JSON.stringify(hashes, Object.keys(hashes).sort(), 2) + '\n';
 if (args.check) {
     if (Object.keys(previous).length !== tasks.length) throw Error('预览清单中有过期条目');
 } else {
-    writeFileSync(manifest, next);
+    writeFileSync(manifest, next.replaceAll('\n', EOL));
 }
 console.table(summary);

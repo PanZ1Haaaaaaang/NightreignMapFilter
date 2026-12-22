@@ -88,15 +88,28 @@ class MapImage {
     }
 }
 
-function pointIcon(type) {
+function pointIcon(type, point) {
     const img = new Image();
     img.alt = '';
     img.decoding = 'async';
-    img.onerror = () => {
-        img.onerror = null;
-        img.src = TYPE_INFO[type].icon;
-    };
-    img.src = `assets/previews/icons/${type}.webp`;
+    const index = point.options.length > WIDE_MENU_LIMIT ? MENU_ICON_TYPES.indexOf(type) : -1;
+    if (index >= 0 && MENU_ICON_TYPES.length > 1) {
+        // 方形视口内，第一格顶对齐、最后一格底对齐。
+        img.style.objectFit = 'cover';
+        img.style.objectPosition = `center ${100 * index / (MENU_ICON_TYPES.length - 1)}%`;
+        img.onerror = loadSingle;
+        img.src = 'assets/previews/menu/points.webp';
+    } else {
+        loadSingle();
+    }
+    function loadSingle() {
+        img.removeAttribute('style');
+        img.onerror = () => {
+            img.onerror = null;
+            img.src = TYPE_INFO[type].icon;
+        };
+        img.src = `assets/previews/icons/${type}.webp`;
+    }
     return img;
 }
 
@@ -318,7 +331,7 @@ class SeedFilter {
             const label = TYPE_INFO[state]?.label || pointLabels[state] || '未标记';
             button.title = `点位 ${point.id} · ${label}`;
             button.setAttribute('aria-label', button.title);
-            if (TYPE_INFO[state]) button.append(pointIcon(state));
+            if (TYPE_INFO[state]) button.append(pointIcon(state, point));
             else if (state) button.textContent = state === 'empty' ? '×' : '?';
             return button;
         }));
@@ -344,11 +357,11 @@ class SeedFilter {
             button.className = 'context-menu-item';
             button.dataset.type = type;
             button.setAttribute('aria-pressed', String(this.states[id] === type));
-            if (TYPE_INFO[type]) button.append(pointIcon(type));
+            if (TYPE_INFO[type]) button.append(pointIcon(type, point));
             button.append(TYPE_INFO[type]?.label || pointLabels[type]);
             return button;
         }));
-        this.menu.classList.toggle('wide', types.length > 8);
+        this.menu.classList.toggle('wide', point.options.length > WIDE_MENU_LIMIT);
         this.menu.hidden = false;
         this.menu.scrollTop = 0;
         const rect = anchor.getBoundingClientRect();

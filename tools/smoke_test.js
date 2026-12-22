@@ -110,7 +110,11 @@ async function smoke({ send, evaluate, navigate, resize, server }) {
     assert.equal(await count(), 240);
     await resize(390, 844);
     await delay(100);
+    const menuStart = hits.length;
     await click('.point[data-id="13"]');
+    await waitFor(() => [...document.querySelectorAll('#poi-context-menu img')].every(img =>
+        img.naturalHeight === 25 * img.naturalWidth && img.naturalWidth > 0));
+    assert.equal(hits.slice(menuStart).filter(p => p.includes('/previews/')).length, 1, '大菜单请求数异常');
     assert.ok(await evaluate(() => {
         const menu = document.querySelector('#poi-context-menu');
         const rect = menu.getBoundingClientRect();

@@ -2,16 +2,11 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const vm = require('node:vm');
 
 const root = path.resolve(__dirname, '..');
 const read = file => fs.readFileSync(path.join(root, file), 'utf8');
-const ctx = vm.createContext({});
-for (const file of ['assets/data/slots.js', 'assets/data/seed-index.js', 'data.js']) {
-    vm.runInContext(read(file), ctx, { filename: file });
-}
 const { MAPS, NIGHTLORDS, POIS_BY_MAP, TYPE_INFO, MAP_IMAGES, SEEDS, getFilteredSeeds } =
-    vm.runInContext('({ MAPS, NIGHTLORDS, POIS_BY_MAP, TYPE_INFO, MAP_IMAGES, SEEDS, getFilteredSeeds })', ctx);
+    require('./app_data.cjs');
 const original = Object.values(JSON.parse(read('dataset/dataset.json')).poiDatabase.seeds);
 const ids = rows => Array.from(rows, r => r.seedNumber);
 const checkFile = file => assert.ok(fs.existsSync(path.join(root, file)), '文件缺失 ' + file);
