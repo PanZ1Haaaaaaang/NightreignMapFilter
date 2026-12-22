@@ -33,5 +33,17 @@ __pycache__/
 node_modules/
 npm-debug.log*
 
-# --- 本地工具（不发布到 gh-pages） ---
-/tools/
+# --- 本地环境与测试产物 ---
+.venv/
+.env
+.env.*
+!.env.example
+/.performance/
+/.codex/AGENTS.local.md
+
+# --- 本机部署与个人核验工具，保留可共享的生成和测试脚本 ---
+/tools/README-部署.md
+/tools/build-docker-site.mjs
+/tools/deploy-nightreign-quickref.ps1
+/tools/verify_personal_config.cjs
+/tools/verify-mapfilter-config.png
