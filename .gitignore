@@ -25,7 +25,7 @@ desktop.ini
 # 本地分析草稿
 .dsh-scratch/
 
-# --- Python---
+# --- Python ---
 __pycache__/
 *.py[cod]
 
@@ -39,6 +39,7 @@ npm-debug.log*
 .env.*
 !.env.example
 /.performance/
+/assets/previews/**/.tmp-*
 /.codex/AGENTS.local.md
 
 # --- 本机部署与个人核验工具，保留可共享的生成和测试脚本 ---
