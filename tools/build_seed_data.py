@@ -24,6 +24,8 @@ from collections import Counter, defaultdict
 import numpy as np
 import pandas as pd
 
+from build_seed_index import export_index
+
 # --------------------------------------------------------------------------
 # 类型词表：结构 ID -> 类型 key
 # --------------------------------------------------------------------------
@@ -311,6 +313,7 @@ def main():
     ap.add_argument('--out-dataset', default='dataset/dataset.json')
     ap.add_argument('--out-model', default='assets/data/slot_model.json')
     ap.add_argument('--out-js', default='assets/data/slots.js')
+    ap.add_argument('--out-index', default='assets/data/seed-index.js')
     ap.add_argument('--report', default=None)
     args = ap.parse_args()
 
@@ -459,6 +462,7 @@ def main():
     json.dump(model_out, open(os.path.join(proj, args.out_model), 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
     print(f'[out] 写入 {args.out_model}')
     export_slots_js(model, config, key_table, proj, args.out_js)
+    export_index(out['poiDatabase']['seeds'], os.path.join(proj, args.out_index))
 
     # ---- 校验 ----
     print('\n=== 校验 ===')

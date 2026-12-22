@@ -1,26 +1,3 @@
-// Main application for Nightreign seed recognition
-let CV_CLASSIFICATION_DATA = null; // Will hold the exported classification results
-
-// Load classification results from dataset.json
-async function loadClassificationResults() {
-    try {
-        const response = await fetch('dataset/dataset.json');
-        const data = await response.json();
-        
-        if (data.classifications) {
-            CV_CLASSIFICATION_DATA = data.classifications;
-            const seedCount = Object.keys(CV_CLASSIFICATION_DATA).length;
-            console.log('✅ Loaded classification results:', seedCount, 'seeds');
-            return true;
-        }
-        return false;
-    } catch (error) {
-        console.warn('⚠️ Dataset not found (this is normal if not yet created):', error.message);
-        return false;
-    }
-}
-
-
 // Display name mappings (English key -> Chinese display)
 const NIGHTLORD_NAME_ZH = {
     Gladius: '"黑夜野兽"格拉狄乌斯',
@@ -75,10 +52,11 @@ class NightreignMapRecogniser {
         this.init();
     }
 
-    async init() {
+    init() {
         this.setupImages();
         this.setupEventListeners();
-        await this.loadInitialData();
+        document.getElementById('cv-status').textContent = '已载入 ' + SEEDS.length + ' 个地图种子';
+        this.hideLoadingSection();
         this.showSelectionSection();
     }
 
@@ -197,8 +175,6 @@ class NightreignMapRecogniser {
             });
         }
         
-        // CV Classification data loader
-
         // Help button and modal
         document.getElementById('help-btn').addEventListener('click', () => {
             this.showHelpModal();
@@ -236,37 +212,6 @@ class NightreignMapRecogniser {
         });
     }
 
-    async loadInitialData() {
-        try {
-            // Load both dataset and classification data
-            const hasDataset = await loadDatasetData();
-            const hasClassifications = await loadClassificationResults();
-            
-            let seedCount = 320; // Default fallback
-            if (hasDataset) {
-                const allSeeds = getAllSeeds();
-                seedCount = allSeeds.length;
-            }
-            
-            // Update status display
-            const statusElement = document.getElementById('cv-status');
-            if (statusElement) {
-                const rocketSvg = '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M9.752 6.193c.599.6 1.73.437 2.528-.362s.96-1.932.362-2.531c-.599-.6-1.73-.438-2.528.361-.798.8-.96 1.933-.362 2.532"/><path d="M15.811 3.312c-.363 1.534-1.334 3.626-3.64 6.218l-.24 2.408a2.56 2.56 0 0 1-.732 1.526L8.817 15.85a.51.51 0 0 1-.867-.434l.27-1.899c.04-.28-.013-.593-.131-.956a9 9 0 0 0-.249-.657l-.082-.202c-.815-.197-1.578-.662-2.191-1.277-.614-.615-1.079-1.379-1.275-2.195l-.203-.083a10 10 0 0 0-.655-.248c-.363-.119-.675-.172-.955-.132l-1.896.27A.51.51 0 0 1 .15 7.17l2.382-2.386c.41-.41.947-.67 1.524-.734h.006l2.4-.238C9.005 1.55 11.087.582 12.623.208c.89-.217 1.59-.232 2.08-.188.244.023.435.06.57.093q.1.026.16.045c.184.06.279.13.351.295l.029.073a3.5 3.5 0 0 1 .157.721c.055.485.051 1.178-.159 2.065m-4.828 7.475.04-.04-.107 1.081a1.54 1.54 0 0 1-.44.913l-1.298 1.3.054-.38c.072-.506-.034-.993-.172-1.418a9 9 0 0 0-.164-.45c.738-.065 1.462-.38 2.087-1.006M5.205 5c-.625.626-.94 1.351-1.004 2.09a9 9 0 0 0-.45-.164c-.424-.138-.91-.244-1.416-.172l-.38.054 1.3-1.3c.245-.246.566-.401.91-.44l1.08-.107zm9.406-3.961c-.38-.034-.967-.027-1.746.163-1.558.38-3.917 1.496-6.937 4.521-.62.62-.799 1.34-.687 2.051.107.676.483 1.362 1.048 1.928.564.565 1.25.941 1.924 1.049.71.112 1.429-.067 2.048-.688 3.079-3.083 4.192-5.444 4.556-6.987.183-.771.18-1.345.138-1.713a3 3 0 0 0-.045-.283 3 3 0 0 0-.3-.041Z"/><path d="M7.009 12.139a7.6 7.6 0 0 1-1.804-1.352A7.6 7.6 0 0 1 3.794 8.86c-1.102.992-1.965 5.054-1.839 5.18.125.126 3.936-.896 5.054-1.902Z"/></svg>';
-                if (hasClassifications) {
-                    const classCount = Object.keys(CV_CLASSIFICATION_DATA).length;
-                    statusElement.innerHTML = `<span class="status-rocket">${rocketSvg}成功加载了 ${seedCount} 个地图种子 (其中 ${classCount} 个已标注)</span>`;
-                } else {
-                    statusElement.innerHTML = `<span class="status-rocket">${rocketSvg}成功加载了 ${seedCount} 个地图种子</span>`;
-                }
-            }
-            
-            this.hideLoadingSection();
-        } catch (error) {
-            console.error('Error loading initial data:', error);
-            this.showError('Failed to load data. Please refresh the page.');
-        }
-    }
-
     hideLoadingSection() {
         const loadingSection = document.getElementById('loading-section');
         if (loadingSection) {
@@ -290,7 +235,7 @@ class NightreignMapRecogniser {
         this.showDefaultMap();
 
         // When nothing is selected, display all seeds by default
-        const allSeeds = getAllSeeds();
+        const allSeeds = SEEDS;
         if (Array.isArray(allSeeds) && allSeeds.length > 0) {
             this.showPossibleSeeds(allSeeds);
             this.updateSeedCountDisplay(allSeeds.length);
@@ -546,7 +491,7 @@ class NightreignMapRecogniser {
                 // Nothing selected: show all seeds and results panel
                 this.showResultsSection();
                 this.hideSelectionOverlay();
-                const allSeeds = getAllSeeds();
+                const allSeeds = SEEDS;
                 this.updateSeedCountDisplay(allSeeds.length);
                 this.showPossibleSeeds(allSeeds);
             }
@@ -970,7 +915,7 @@ class NightreignMapRecogniser {
         this.updateSeedCount();
         // 重置后恢复默认：展示全部种子列表并允许直接浏览
         try {
-            const allSeeds = getAllSeeds();
+            const allSeeds = SEEDS;
             if (Array.isArray(allSeeds) && allSeeds.length > 0) {
                 this.showPossibleSeeds(allSeeds);
                 this.updateSeedCountDisplay(allSeeds.length);
@@ -981,70 +926,18 @@ class NightreignMapRecogniser {
     }
 
 
-    classifyPOI(poiString) {
-        if (!poiString) return null;
-        if (poiString.includes('Church')) return 'Church';
-        if (poiString.includes('Sorcerer') || poiString.includes('Mage') || poiString.includes('Rise')) return 'Mage';
-        if (poiString.includes('Village')) return 'Village';
-        return 'Other'; // Return 'Other' for non-Church/Mage/Village POIs instead of null
-    }
-
     updateSeedCount() {
-        if (!this.chosenNightlord && !this.chosenMap) {
-            const allSeeds = getAllSeeds();
-            document.getElementById('seed-count').textContent = allSeeds.length || '320';
-            return;
-        }
-
-        // Use new dataset functions to count seeds
         const filteredSeeds = getFilteredSeeds(this.chosenNightlord, this.chosenMap);
         this.updateSeedCountDisplay(filteredSeeds.length);
     }
 
     updateSeedFiltering() {
-        // If POI filter is disabled: only filter by nightlord/map, show list, no POI matching
-        if (!this.poiFilterEnabled) {
-            const filteredSeeds = getFilteredSeeds(
-                this.chosenNightlord && this.chosenNightlord !== 'Unknown' ? this.chosenNightlord : null,
-                this.chosenMap || null
-            );
-            this.updateSeedCountDisplay(filteredSeeds.length);
-            this.showPossibleSeeds(filteredSeeds);
-            // If both selected but POI filter is off, auto-show the first seed
-            if (this.chosenNightlord && this.chosenMap && filteredSeeds.length > 0) {
-                this.selectSeedFromGrid(filteredSeeds[0].seedNumber);
-            }
-            return;
-        }
-
-        // POI filter enabled: 至少需要地图
-        if (!this.chosenMap) {
-            this.updateSeedCount();
-            return;
-        }
-        
-        // 未选择夜王或选择 Unknown：仅按地图+POI
-        if (!this.chosenNightlord || this.chosenNightlord === 'Unknown') {
-            this.handleUnknownNightlord();
-            return;
-        }
-
-        // Filter seeds by nightlord and map using new dataset functions
-        const possibleSeeds = getFilteredSeeds(this.chosenNightlord, this.chosenMap);
-        console.log(`Found ${possibleSeeds.length} seeds for ${this.chosenNightlord} + ${this.chosenMap}`);
-
-        // Filter by POI states（按点位 id 精确匹配种子数据）
-        const filteredSeeds = this.filterSeedsByPOIState(possibleSeeds);
-
-        console.log(`After POI filtering: ${filteredSeeds.length} seeds remaining`);
-
-        this.updateSeedCountDisplay(filteredSeeds.length);
-
-        if (filteredSeeds.length === 0) {
-            this.showNoSeedsFound();
-        } else {
-            // Always show possible seeds (whether 1 or multiple)
-            this.showPossibleSeeds(filteredSeeds);
+        const states = this.poiFilterEnabled ? this.poiStates : {};
+        const seeds = getFilteredSeeds(this.chosenNightlord, this.chosenMap, states);
+        this.updateSeedCountDisplay(seeds.length);
+        this.showPossibleSeeds(seeds);
+        if (!this.poiFilterEnabled && this.chosenNightlord && this.chosenMap && seeds.length) {
+            this.selectSeedFromGrid(seeds[0].seedNumber);
         }
     }
 
@@ -1139,55 +1032,6 @@ class NightreignMapRecogniser {
         const helpModal = document.getElementById('help-modal');
         helpModal.style.display = 'none';
         document.body.style.overflow = '';
-    }
-
-    // 判断某个种子是否满足用户在该点位上的标记
-    matchesPOIState(seedNum, poi, userState) {
-        if (userState === 'dot' || userState === undefined) {
-            return true; // 未标记，不参与筛选
-        }
-        const realType = getPOITypeById(seedNum, poi.id);
-        if (userState === POI_EMPTY) {
-            return realType === null;
-        }
-        if (userState === POI_OTHER || userState === 'unknown') {
-            // “有其他建筑 / 不确定”：该点位不是候选列表里的建筑就算通过
-            if (realType === null) return true;
-            const opts = poi.options || [];
-            return !opts.includes(realType);
-        }
-        return realType === userState;
-    }
-
-    // 按当前所有点位标记筛选种子
-    filterSeedsByPOIState(seeds) {
-        return seeds.filter(seed => {
-            for (const poi of this.currentPOIs) {
-                if (!this.matchesPOIState(seed.seedNumber, poi, this.poiStates[poi.id])) {
-                    return false;
-                }
-            }
-            return true;
-        });
-    }
-
-    handleUnknownNightlord() {
-        // When Unknown nightlord is selected, filter seeds by POI states only
-        const allSeeds = getFilteredSeeds(null, this.chosenMap); // Get all seeds for this map type
-        console.log(`Unknown nightlord selected. Checking ${allSeeds.length} seeds for ${this.chosenMap}`);
-
-        const filteredSeeds = this.filterSeedsByPOIState(allSeeds);
-
-        console.log(`After POI filtering for Unknown nightlord: ${filteredSeeds.length} seeds remaining`);
-        
-        this.updateSeedCountDisplay(filteredSeeds.length);
-        
-        if (filteredSeeds.length === 0) {
-            this.showNoSeedsFound();
-        } else {
-            // Always show possible seeds (whether 1 or multiple)
-            this.showPossibleSeeds(filteredSeeds);
-        }
     }
 
     showPossibleSeeds(seeds) {
@@ -1322,42 +1166,6 @@ class NightreignMapRecogniser {
             }
         }
     }
-
-
-    findRealPOITypeAtCoordinate(seedNum, clickX, clickY) {
-        // Use CV classification data if available
-        if (CV_CLASSIFICATION_DATA) {
-            const seedKey = seedNum.toString().padStart(3, '0');
-            const seedClassifications = CV_CLASSIFICATION_DATA[seedKey];
-            
-            if (seedClassifications) {
-                // Find which clickable POI this coordinate matches
-                const clickablePOI = this.currentPOIs.find(poi => {
-                    const dx = clickX - poi.x;
-                    const dy = clickY - poi.y;
-                    const distance = Math.sqrt(dx * dx + dy * dy);
-                    return distance <= 40; // Same tolerance as used elsewhere
-                });
-                
-                if (clickablePOI) {
-                    const poiKey = `POI${clickablePOI.id}`;
-                    const cvClassification = seedClassifications[poiKey];
-                    
-                    if (cvClassification) {
-                        console.log(`    ✅ Classification: ${cvClassification.toUpperCase()} for POI ${clickablePOI.id}`);
-                        return cvClassification === 'nothing' ? null : cvClassification;
-                    }
-                }
-            }
-        }
-        
-        // No classification data available - return null
-        console.log(`    ❌ No classification found in dataset for seed ${seedNum}`);
-        return null;
-    }
-    
-
-
 }
 
 // Initialize the application when DOM is loaded

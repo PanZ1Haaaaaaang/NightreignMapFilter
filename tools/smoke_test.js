@@ -83,9 +83,9 @@ ctx.globalThis = ctx;
 ctx.window.document = document;
 vm.createContext(ctx);
 
-for (const f of ['assets/data/slots.js', 'data.js']) {
+for (const f of ['assets/data/slots.js', 'assets/data/seed-index.js', 'data.js']) {
   vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8') + (f.endsWith('slots.js') ? '\n;globalThis.__slots = { MAPS, POIS_BY_MAP, TYPE_INFO };' : ''), ctx, { filename: f });
-} 
+}
 const { MAPS, POIS_BY_MAP } = ctx.__slots;
 // script.js 末尾有 DOMContentLoaded 注册，桩里不会触发；手动实例化
 const scriptSrc = fs.readFileSync(path.join(root, 'script.js'), 'utf8');
@@ -94,7 +94,7 @@ const NightreignMapRecogniser = ctx.__cls;
 
 (async () => {
   const app = new NightreignMapRecogniser();
-  await app.loadInitialData();
+  app.poiFilterEnabled = true;
   for (const map of MAPS) {
     app.chosenMap = map;
     app.chosenNightlord = 'Harmonia';
@@ -121,7 +121,7 @@ const NightreignMapRecogniser = ctx.__cls;
   }
   // 单种子图片路径检查
   app.chosenMap = 'Hollow'; app.chosenNightlord = 'Straghess';
-  console.log('错误数:', errors.length, errors);
+  if (errors.length) throw Error(errors.join('; '));
 })().catch(e => { console.error('SMOKE FAIL:', e); process.exit(1); });
 
 
