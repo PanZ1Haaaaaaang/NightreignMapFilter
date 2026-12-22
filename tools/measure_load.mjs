@@ -1,4 +1,4 @@
-// 例：node tools/measure_load.mjs --runs=3 --mbps=10 --latency=80 --width=1440
+// 例：node tools/measure_load.mjs --runs=3 --mbps=10 --latency=80 --width=1440 --poi
 import { parseArgs } from 'node:util';
 import { withBrowser } from './browser.mjs';
 
@@ -6,13 +6,16 @@ const { values } = parseArgs({ options: {
     runs: { type: 'string', default: '3' },
     mbps: { type: 'string', default: '10' },
     latency: { type: 'string', default: '80' },
-    width: { type: 'string', default: '1440' }
+    width: { type: 'string', default: '1440' },
+    cpu: { type: 'string', default: '1' },
+    poi: { type: 'boolean', default: false }
 } });
-const { runs, mbps, latency, width } = Object.fromEntries(
+const { poi } = values;
+const { runs, mbps, latency, width, cpu } = Object.fromEntries(
     Object.entries(values).map(([k, v]) => [k, Number(v)])
 );
-if (!Number.isInteger(runs) || runs < 1 || ![mbps, latency, width].every(Number.isFinite)
-    || mbps <= 0 || latency < 0 || width < 320) throw Error('请检查测试参数');
+if (!Number.isInteger(runs) || runs < 1 || !Number.isInteger(width) || ![mbps, latency, cpu].every(Number.isFinite)
+    || mbps <= 0 || latency < 0 || width < 320 || cpu < 1) throw Error('请检查测试参数');
 
 function markReady() {
     performance.setResourceTimingBufferSize(1000);
@@ -35,10 +38,14 @@ async function startup() {
     }
     // 等待最后一批资源进入 Resource Timing。
     await new Promise(resolve => setTimeout(resolve, 250));
+    while (!performance.getEntriesByName('first-contentful-paint').length) {
+        if (performance.now() - start > 3000) throw Error('未采集到 FCP');
+        await new Promise(resolve => setTimeout(resolve, 50));
+    }
     const entries = ['navigation', 'resource'].flatMap(type => performance.getEntriesByType(type))
         .filter(entry => entry.name.startsWith(location.origin) && entry.transferSize > 0);
     return {
-        fcpMs: Math.round(performance.getEntriesByName('first-contentful-paint')[0]?.startTime || 0),
+        fcpMs: Math.round(performance.getEntriesByName('first-contentful-paint')[0].startTime),
         readyMs: Math.round(performance.getEntriesByName('seeds-ready')[0].startTime),
         lastResourceMs: Math.round(Math.max(...entries.map(r => r.responseEnd))),
         initialRequests: entries.length,
@@ -74,9 +81,39 @@ async function selectSeed(index) {
     }
 }
 
+async function measurePoints() {
+    const click = selector => document.querySelector(selector).click();
+    const measureImages = async (start, images) => {
+        await Promise.all(images.map(img => img.decode()));
+        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        const resources = performance.getEntriesByType('resource')
+            .filter(r => r.startTime >= start && r.transferSize > 0 && r.initiatorType === 'img');
+        return {
+            ms: Math.round(performance.now() - start),
+            requests: resources.length,
+            bytes: resources.reduce((sum, r) => sum + r.encodedBodySize, 0)
+        };
+    };
+    // 1080 已在切图环节看过，选择默认地形后只需请求兴趣点底图。
+    click('[data-map="Default"]');
+    const start = performance.now();
+    click('#toggle-poi-filter-btn');
+    const base = await measureImages(start, [document.getElementById('poi-image')]);
+    const menuStart = performance.now();
+    click('.point[data-id="13"]');
+    const images = [...document.querySelectorAll('#poi-context-menu img')];
+    if (images.length !== 25) throw Error('点位 13 的候选已变更，请更新测速用例');
+    const menu = await measureImages(menuStart, images);
+    return {
+        baseMs: base.ms, baseRequests: base.requests, baseBytes: base.bytes,
+        menuMs: menu.ms, menuRequests: menu.requests, menuBytes: menu.bytes
+    };
+}
+
 await withBrowser(async ({ send, evaluate, resize, navigate }) => {
-    console.log((await send('Browser.getVersion')).product, { runs, mbps, latency, width });
+    console.log((await send('Browser.getVersion')).product, { runs, mbps, latency, width, cpu, poi });
     await resize(width, width <= 600 ? 844 : 900);
+    await send('Emulation.setCPUThrottlingRate', { rate: cpu });
     await send('Network.emulateNetworkConditions', {
         offline: false, latency, downloadThroughput: mbps * 125000, uploadThroughput: mbps * 62500
     });
@@ -91,6 +128,7 @@ await withBrowser(async ({ send, evaluate, resize, navigate }) => {
         const back = await evaluate(selectSeed, 0);
         const row = { ...initial, firstMs: first.ms, firstBytes: first.bytes,
             nextMs: next.ms, nextBytes: next.bytes, backMs: back.ms, backBytes: back.bytes };
+        if (poi) Object.assign(row, await evaluate(measurePoints));
         rows.push(row);
         console.log('run', i + 1, JSON.stringify(row));
     }
